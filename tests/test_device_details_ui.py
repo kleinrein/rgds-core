@@ -45,7 +45,7 @@ class DeviceDetailsTests(unittest.TestCase):
                 str(BINARY), '--preview', '--library', '--data',
                 str(self.data), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(self.root / 'input'), '--seconds', '2', '--cache-report',
+                str(self.root / 'input'), '--until-idle', '--seconds', '2', '--cache-report',
                 str(self.root / 'report')
             ],
             cwd=ROOT,

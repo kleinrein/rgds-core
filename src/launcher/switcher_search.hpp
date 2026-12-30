@@ -95,6 +95,9 @@ void App::play_game(Game game) {
         shown_system = game.system;
     }
     // A search or filter is applied in the background and may not list this game: either way it would not start.
+    // Nor would it from a list narrowed to another system.
+    browse_system.clear();
+    home_browsing = false;
     search_query.clear();
     discovery_filter = 0;
     discovery_facets = {};
@@ -107,7 +110,7 @@ void App::play_game(Game game) {
             if (model.games[i].path == game.path) {
                 select_game(i, false);
                 if (home_menu) {
-                    carousel.reset(home_selected); // the rail is Home's while Home is up
+                    carousel.reset(home_position()); // the rail is Home's while Home is up
                 }
                 launch(true);
                 return;

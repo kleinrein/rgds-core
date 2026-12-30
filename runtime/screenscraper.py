@@ -67,6 +67,7 @@ SYSTEMS = {
     "ps2": 58,
     "psp": 61,
     "dc": 23,
+    "saturn": 22,
     "c64": 66,
     "zx": 76,
     "scummvm": 123

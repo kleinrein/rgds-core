@@ -15,7 +15,7 @@ Settings ledger settings top center 82 90 50 38 -25
 Placeholder ledger settings top center 82 90 50 38 -25
 Confirm ledger settings top center 66 90 50 38 -25
 Timezone ledger clock top center 66 90 50 38 -25
-System ledger settings top center 118 90 50 38 -25
+System ledger system top center 118 90 50 38 -25
 DeviceInfo ledger display top center 82 90 50 38 -25
 Maintenance ledger update top center 82 90 50 38 -25
 Startup ledger play top center 82 90 50 38 -25
@@ -31,18 +31,18 @@ Appearance ledger palette top center 82 90 50 38 -25
 
 # power
 Power ledger power top center 120 90 50 38 -25
-BatteryHealth ledger power top center 120 90 50 38 -25
+BatteryHealth ledger battery top center 120 90 50 38 -25
 
 # sound
 Sound ledger sound top center 118 90 50 38 -25
 MenuSounds ledger music top center 120 90 50 38 -25
-Haptics ledger motion top center 120 90 50 38 -25
-Microphone ledger sound top center 120 90 50 38 -25
+Haptics ledger vibrate top center 120 90 50 38 -25
+Microphone ledger microphone top center 120 90 50 38 -25
 
 # control
-Controls ledger games top center 118 90 50 38 -25
-DSControls ledger games top center 120 90 50 38 -25
-StickCalibration ledger games top center 120 90 50 38 -25
+Controls ledger controls top center 118 90 50 38 -25
+DSControls ledger controls top center 120 90 50 38 -25
+StickCalibration ledger controls top center 120 90 50 38 -25
 
 # network
 Network ledger wifi top left 66 90 50 38 -25
@@ -70,12 +70,12 @@ GameSwitcher ledger games top center 82 90 50 38 -25
 Rewind ledger motion top center 82 90 50 38 -25
 Cheats ledger game top center 66 90 50 38 -25
 GameInfo ledger game top center 66 90 50 38 -25
-SaveGallery ledger files top center 82 90 50 38 -25
+SaveGallery ledger save top center 82 90 50 38 -25
 EmulatorOptions ledger settings top center 82 90 50 38 -25
 Graphics ledger display top center 82 90 50 38 -25
 PlayGraphics ledger display top center 82 90 50 38 -25
-ShaderPicker ledger display top center 82 90 50 38 -25
-ApplyShader ledger display top center 82 90 50 38 -25
+ShaderPicker ledger shader top center 82 90 50 38 -25
+ApplyShader ledger shader top center 82 90 50 38 -25
 KidMenu ledger games top center 82 90 50 38 -25
 
 # album
@@ -119,7 +119,7 @@ Home ledger globe top center 82 90 50 38 -25
 Videos ledger play top center 82 90 50 38 -25
 
 # books
-Books ledger library top center 82 90 50 38 -25
+Books ledger book top center 82 90 50 38 -25
 
 # activity
 Activity ledger heart top center 82 90 50 38 -25

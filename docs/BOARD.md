@@ -87,6 +87,7 @@ In `board/rgds/linux-patches`; the numeric prefix sets the order. They are appli
 | `5-mainline-rockchip-*` | RK817 charger and fuel gauge fixes | Both |
 | `7-rgds-0001` | DSI can probe asynchronously | Both |
 | `7-rgds-0002` | VOP2 starts both video ports in step | Both |
+| `7-rgds-0003` | 2 A USB input from a wall charger, 1.5 A otherwise; opt-in through `dts-patches/0010`. **On trial, not measured** | Plus |
 
 The RK817 boot check uses the board’s own capacity table. Patch 010 skips the voltage comparison after a failed read or outside the 3.00–4.35 V design range. It uses the saved estimate if the counter read also fails. The cap has a ten-percentage-point tolerance and allows 100 mV of sag while the battery carries the load. Patch 011 applies it with a charger connected too, without the sag allowance while the battery takes charge: a battery too flat to start the handheld only boots on a charger. Patch 012 is the opposite check, for a charge the gauge missed while the handheld was off: it raises a percentage more than 20 points below what the voltage proves, after taking off 50 mV under load or 200 mV per amp while charging. A smaller gap waits for the next rested reading. This is a heuristic. Cold and aged packs can sag more. After changing kernel patches, apply them to the cached kernel tree and run `linux-rebuild`, or start with a clean kernel tree. An incremental image build alone can reuse an old kernel.
 

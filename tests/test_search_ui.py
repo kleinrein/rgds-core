@@ -40,7 +40,7 @@ class SearchUITests(unittest.TestCase):
                 str(self.data), "--preferences",
                 str(self.root / "preferences.ini"), "--state",
                 str(self.root / "state"), "--input-script",
-                str(self.root / "input"), "--seconds", "2", "--cache-report",
+                str(self.root / "input"), "--until-idle", "--seconds", "2", "--cache-report",
                 str(report)
             ] + (["--screenshot", str(screenshot)] if screenshot else []),
             cwd=ROOT,

@@ -108,6 +108,7 @@ inline const std::vector<std::pair<std::string, Strings>>& SYSTEMS() {
         {"psp", {".iso", ".cso"}},
         {"ps2", {}},
         {"dc", {".gdi", ".cdi"}},
+        {"saturn", {}},
         {"gw", {".mgw"}},
         {"scummvm", {}},
         {"arcade", {}},
@@ -142,6 +143,10 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                                {"ps2", "ps2"},
                                                                {"dc", "dc"},
                                                                {"dreamcast", "dc"},
+                                                               {"saturn", "saturn"},
+                                                               {"sega saturn", "saturn"},
+                                                               {"segasaturn", "saturn"},
+                                                               {"ss", "saturn"},
                                                                {"scummvm", "scummvm"},
                                                                {"easyrpg", "easyrpg"},
                                                                {"mkxpz", "mkxpz"},
@@ -271,6 +276,7 @@ inline const std::map<std::string, Strings>& FOLDER_EXTENSIONS() {
         {"psp", {".pbp", ".chd"}},
         {"ps2", {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"dc", {".chd", ".cue", ".m3u"}},
+        {"saturn", {".chd", ".cue", ".m3u", ".iso", ".ccd", ".mds"}},
         {"scummvm", {"*"}},
         {"segacd", SEGACD_DISCS},
         {"pico", {".md", ".bin", ".gen", ".smd"}},
@@ -329,6 +335,7 @@ inline const std::map<std::string, std::string>& LIBRETRO_CORES() {
                                                          {"psp", "ppsspp"},
                                                          {"ps2", "play"},
                                                          {"dc", "flycast"},
+                                                         {"saturn", "yabasanshiro"},
                                                          {"gw", "gw"},
                                                          {"scummvm", "scummvm"},
                                                          {"arcade", "fbneo"},
@@ -1043,8 +1050,9 @@ inline Fields control_sticks(const fs::path& data, const fs::path& rom) {
     return profile;
 }
 
-inline const std::map<std::string, Strings> GAME_TRIGGERS = {
-    {"ps2", {"l2", "r2"}}, {"dc", {"l2", "r2"}}, {"psx", {"l2", "r2"}}, {"amiga", {"l2", "r2"}}, {"n64", {"l2"}}};
+inline const std::map<std::string, Strings> GAME_TRIGGERS = {{"ps2", {"l2", "r2"}},    {"dc", {"l2", "r2"}},
+                                                             {"saturn", {"l2", "r2"}}, {"psx", {"l2", "r2"}},
+                                                             {"amiga", {"l2", "r2"}},  {"n64", {"l2"}}};
 
 // ---- dsiware.py --------------------------------------------------------------------------------------------------
 

@@ -11,6 +11,11 @@ out for are barred for good, whether or not they had a shadow at that moment. Th
 while another draws, so it is an atomic flag. An upload whose mapping fails changes neither the buffer nor its
 shadow.
 
+Contexts on different threads can upload to one buffer at the same time. A lock in each buffer covers starting its
+shadow, copying an upload into it and adding that upload to the valid range, so a shadow that starts because the
+buffer is still empty holds every upload, and no upload is left out while another context waits in a mapping. Draws
+take no lock: they read the shadow's pointer and count atomically, the count before the contents.
+
 Which reads may be pushed is recorded when the shader is created. The compiler decides after optimising, so each
 pushing variant's list is checked against that record. A shader whose variant pushes anything else never pushes:
 variant selection hands out the ordinary variant instead, including for the draw that built the rejected one.
@@ -218,52 +223,77 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
     handle->stride = panfrost_get_legacy_stride(&rsrc->image.layout, 0);
     handle->offset = rsrc->image.layout.slices[0].offset;
     return true;
-@@ -922,6 +927,7 @@
+@@ -743,6 +748,7 @@
+    pipe_reference_init(&so->base.reference, 1);
+ 
+    util_range_init(&so->valid_buffer_range);
++   simple_mtx_init(&so->ubo_shadow_lock, mtx_plain);
+ 
+    if (template->bind & PAN_BIND_SHARED_MASK) {
+       /* For compatibility with older consumers that may not be
+@@ -922,6 +928,8 @@
        panfrost_bo_unreference(rsrc->bo);
  
     free(rsrc->index_cache);
 +   free(rsrc->ubo_shadow);
++   simple_mtx_destroy(&rsrc->ubo_shadow_lock);
     free(rsrc->damage.tile_map.data);
  
     util_range_destroy(&rsrc->valid_buffer_range);
-@@ -1914,6 +1920,219 @@
+@@ -1914,6 +1922,248 @@
     ralloc_free(transfer);
  }
  
-+/* Start the CPU shadow of a small uniform buffer. Buffers that the GPU, a
-+ * persistent mapping or another process can write never get one,
-+ * and no buffer gets one while a context of the screen still uses the ordinary
-+ * upload functions, which would bypass it. */
-+static void
-+panfrost_shadow_create(struct panfrost_resource *rsrc)
++/* Whether a buffer can have a CPU shadow: a small uniform buffer that neither
++ * the GPU, a persistent mapping nor another process can write. */
++static bool
++panfrost_shadow_allowed(struct panfrost_resource *rsrc)
 +{
 +   const struct pipe_resource *res = &rsrc->base;
 +
-+   if (rsrc->ubo_shadow || p_atomic_read_relaxed(&rsrc->ubo_shadow_barred) ||
-+       res->target != PIPE_BUFFER || !(res->bind & PIPE_BIND_CONSTANT_BUFFER) ||
-+       res->width0 > PAN_UBO_SHADOW_MAX ||
-+       (res->flags & (PIPE_RESOURCE_FLAG_MAP_PERSISTENT |
-+                      PIPE_RESOURCE_FLAG_MAP_COHERENT)) ||
-+       (rsrc->bo->flags & PAN_BO_SHARED) ||
-+       p_atomic_read_relaxed(&pan_screen(res->screen)->push_waiting))
-+      return;
-+
-+   rsrc->ubo_shadow = calloc(1, MAX2(res->width0, 1));
++   return res->target == PIPE_BUFFER &&
++          (res->bind & PIPE_BIND_CONSTANT_BUFFER) &&
++          res->width0 <= PAN_UBO_SHADOW_MAX &&
++          !(res->flags & (PIPE_RESOURCE_FLAG_MAP_PERSISTENT |
++                          PIPE_RESOURCE_FLAG_MAP_COHERENT)) &&
++          !p_atomic_read_relaxed(&rsrc->ubo_shadow_barred) &&
++          !(rsrc->bo->flags & PAN_BO_SHARED);
 +}
 +
-+/* Copy an upload into the shadow. The generation tells every context that
-+ * pushes from this buffer to upload its constants again. */
++/* Start the shadow, with ubo_shadow_lock held. No buffer gets one while a
++ * context of the screen still uses the ordinary upload functions, which would
++ * bypass it. */
 +static void
-+panfrost_shadow_write(struct panfrost_resource *rsrc, unsigned offset,
-+                      unsigned size, const void *data)
++panfrost_shadow_create_locked(struct panfrost_resource *rsrc)
 +{
-+   if (!rsrc->ubo_shadow || p_atomic_read_relaxed(&rsrc->ubo_shadow_barred) ||
-+       offset >= rsrc->base.width0)
++   simple_mtx_assert_locked(&rsrc->ubo_shadow_lock);
++
++   if (rsrc->ubo_shadow ||
++       p_atomic_read(&pan_screen(rsrc->base.screen)->push_waiting))
 +      return;
 +
-+   memcpy(rsrc->ubo_shadow + offset, data,
-+          MIN2(size, rsrc->base.width0 - offset));
-+   rsrc->ubo_generation++;
++   uint8_t *shadow = calloc(1, MAX2(rsrc->base.width0, 1));
++   p_atomic_set(&rsrc->ubo_shadow, shadow);
++}
++
++/* Copy an upload into the shadow, if there is one, with ubo_shadow_lock held.
++ * The generation tells every context that pushes from this buffer to upload
++ * its constants again; it follows the copy, so a context that sees it sees the
++ * bytes as well. The upload joins the valid range under the same lock: a
++ * shadow that starts because the range is empty then cannot miss it. */
++static void
++panfrost_shadow_write_locked(struct panfrost_resource *rsrc, unsigned offset,
++                             unsigned size, const void *data)
++{
++   simple_mtx_assert_locked(&rsrc->ubo_shadow_lock);
++
++   if (rsrc->ubo_shadow && offset < rsrc->base.width0) {
++      memcpy(rsrc->ubo_shadow + offset, data,
++             MIN2(size, rsrc->base.width0 - offset));
++      p_atomic_inc(&rsrc->ubo_generation);
++   }
++
++   panfrost_buffer_range_add(rsrc, offset, offset + size);
 +}
 +
 +/* A shadow can start at an upload that rewrites the whole buffer, or at any
@@ -287,11 +317,12 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
 +                             unsigned offset, unsigned size, const void *data)
 +{
 +   struct panfrost_resource *rsrc = pan_resource(resource);
-+   bool start = panfrost_shadow_can_start(rsrc, offset, size);
 +   struct pipe_transfer *transfer = NULL;
 +   struct pipe_box box;
 +
-+   if (!data || !(rsrc->ubo_shadow || start)) {
++   if (!data || !panfrost_shadow_allowed(rsrc) ||
++       !(p_atomic_read(&rsrc->ubo_shadow) ||
++         panfrost_shadow_can_start(rsrc, offset, size))) {
 +      u_default_buffer_subdata(pctx, resource, usage, offset, size, data);
 +      return;
 +   }
@@ -306,25 +337,29 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
 +
 +   u_box_1d(offset, size, &box);
 +
-+   /* The shadow is written here, not by the unmap */
-+   rsrc->ubo_shadow_done = true;
-+   void *map = pctx->buffer_map(pctx, resource, 0, usage, &box, &transfer);
-+   rsrc->ubo_shadow_done = false;
++   /* Not pctx->buffer_map: the shadow is written here, not by the unmap */
++   void *map = u_transfer_helper_transfer_map(pctx, resource, 0, usage, &box,
++                                              &transfer);
 +
 +   if (!map)
 +      return;
 +
 +   memcpy(map, data, size);
 +
-+   if (start)
-+      panfrost_shadow_create(rsrc);
++   /* Another context may have written the buffer since the check above */
++   simple_mtx_lock(&rsrc->ubo_shadow_lock);
++   if (panfrost_shadow_can_start(rsrc, offset, size))
++      panfrost_shadow_create_locked(rsrc);
 +
-+   panfrost_shadow_write(rsrc, offset, size, data);
++   panfrost_shadow_write_locked(rsrc, offset, size, data);
++   simple_mtx_unlock(&rsrc->ubo_shadow_lock);
++
 +   pipe_buffer_unmap(pctx, transfer);
 +}
 +
 +/* A write mapping records where the application writes; unmap copies that
-+ * range into the shadow. */
++ * range into the shadow. It is recorded without a shadow too, since another
++ * context may start one before the unmap. */
 +static void *
 +panfrost_buffer_map_push(struct pipe_context *pctx,
 +                         struct pipe_resource *resource, unsigned level,
@@ -341,15 +376,18 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
 +   /* A persistent mapping can be written at any time */
 +   if (usage & PIPE_MAP_PERSISTENT)
 +      p_atomic_set(&rsrc->ubo_shadow_barred, 1);
-+   else if (((usage &
-+              (PIPE_MAP_DISCARD_WHOLE_RESOURCE | PIPE_MAP_DISCARD_RANGE)) &&
-+             box->x == 0 && box->width >= (int)resource->width0) ||
-+            panfrost_buffer_range_is_empty(rsrc))
-+      panfrost_shadow_create(rsrc);
 +
-+   if (rsrc->ubo_shadow && !rsrc->ubo_shadow_done)
-+      pan_transfer(*out_transfer)->shadow_src = map;
++   if (!panfrost_shadow_allowed(rsrc))
++      return map;
 +
++   simple_mtx_lock(&rsrc->ubo_shadow_lock);
++   if (((usage & (PIPE_MAP_DISCARD_WHOLE_RESOURCE | PIPE_MAP_DISCARD_RANGE)) &&
++        box->x == 0 && box->width >= (int)resource->width0) ||
++       panfrost_buffer_range_is_empty(rsrc))
++      panfrost_shadow_create_locked(rsrc);
++   simple_mtx_unlock(&rsrc->ubo_shadow_lock);
++
++   pan_transfer(*out_transfer)->shadow_src = map;
 +   return map;
 +}
 +
@@ -359,9 +397,14 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
 +{
 +   struct panfrost_transfer *trans = pan_transfer(transfer);
 +
-+   if (trans->shadow_src)
-+      panfrost_shadow_write(pan_resource(transfer->resource), transfer->box.x,
-+                            transfer->box.width, trans->shadow_src);
++   if (trans->shadow_src) {
++      struct panfrost_resource *rsrc = pan_resource(transfer->resource);
++
++      simple_mtx_lock(&rsrc->ubo_shadow_lock);
++      panfrost_shadow_write_locked(rsrc, transfer->box.x, transfer->box.width,
++                                   trans->shadow_src);
++      simple_mtx_unlock(&rsrc->ubo_shadow_lock);
++   }
 +
 +   u_transfer_helper_transfer_unmap(pctx, transfer);
 +}
@@ -448,7 +491,15 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
                            struct pipe_transfer *transfer,
 --- a/src/gallium/drivers/panfrost/pan_resource.h
 +++ b/src/gallium/drivers/panfrost/pan_resource.h
-@@ -38,6 +38,9 @@
+@@ -26,6 +26,7 @@
+ #define PAN_RESOURCE_H
+ 
+ #include "drm-uapi/drm.h"
++#include "util/simple_mtx.h"
+ #include "util/u_atomic.h"
+ #include "util/u_range.h"
+ #include "pan_minmax_cache.h"
+@@ -38,6 +39,9 @@
  #define PAN_BIND_SHARED_MASK                                                   \
     (PIPE_BIND_DISPLAY_TARGET | PIPE_BIND_SCANOUT | PIPE_BIND_SHARED)
  
@@ -458,7 +509,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
  struct panfrost_resource {
     struct pipe_resource base;
     struct {
-@@ -60,6 +63,20 @@
+@@ -60,6 +64,21 @@
  
     struct util_range valid_buffer_range;
  
@@ -469,17 +520,18 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
 +    * is handed out. It can be set before a shadow exists, and by a context
 +    * other than the one drawing, so it is only accessed atomically.
 +    * ubo_generation counts the uploads copied into the shadow.
-+    * ubo_shadow_done marks an upload in progress that copies into the shadow
-+    * itself. */
++    * Contexts on different threads can upload to one buffer: ubo_shadow_lock
++    * covers starting the shadow and writing it. Draws take no lock, so the
++    * pointer and the generation are accessed atomically. */
 +   uint8_t *ubo_shadow;
 +   uint32_t ubo_generation;
 +   uint32_t ubo_shadow_barred;
-+   bool ubo_shadow_done;
++   simple_mtx_t ubo_shadow_lock;
 +
     /* Description of the resource layout */
     struct pan_image image;
  
-@@ -99,6 +116,8 @@
+@@ -99,6 +118,8 @@
  struct panfrost_transfer {
     struct pipe_transfer base;
     void *map;
@@ -567,7 +619,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
     if (out->sysvals.sysval_count != 0) {
        unsigned sysval_ubo = s->info.num_ubos - 1;
        inputs.pushable_ubos |= BITFIELD_BIT(sysval_ubo);
-@@ -334,6 +351,164 @@
+@@ -334,6 +351,168 @@
     }
  }
  
@@ -661,7 +713,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
 +      struct pipe_constant_buffer *cb = &buf->cb[i];
 +      struct panfrost_resource *rsrc = pan_resource(cb->buffer);
 +
-+      if (!rsrc || !rsrc->ubo_shadow ||
++      if (!rsrc || !p_atomic_read(&rsrc->ubo_shadow) ||
 +          p_atomic_read_relaxed(&rsrc->ubo_shadow_barred) ||
 +          (uint64_t)cb->buffer_offset + cb->buffer_size > rsrc->base.width0 ||
 +          cb->buffer_size < uncompiled->app_ubo_end[i])
@@ -719,10 +771,14 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
 +         if (!rsrc)
 +            continue;
 +
-+         cb->user_buffer = push ? rsrc->ubo_shadow : NULL;
++         cb->user_buffer = push ? p_atomic_read(&rsrc->ubo_shadow) : NULL;
 +
-+         if (push && ctx->app_ubo_generation[type][i] != rsrc->ubo_generation) {
-+            ctx->app_ubo_generation[type][i] = rsrc->ubo_generation;
++         /* Read before the shadow is: an upload that lands in between counts
++          * as new at the next draw */
++         uint32_t generation = p_atomic_read(&rsrc->ubo_generation);
++
++         if (push && ctx->app_ubo_generation[type][i] != generation) {
++            ctx->app_ubo_generation[type][i] = generation;
 +            ctx->dirty_shader[type] |= PAN_DIRTY_STAGE_CONST;
 +         }
 +      }
@@ -732,7 +788,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
  static void
  panfrost_build_key(struct panfrost_context *ctx,
                     struct panfrost_shader_key *key,
-@@ -341,6 +516,10 @@
+@@ -341,6 +520,10 @@
  {
     const nir_shader *nir = uncompiled->nir;
  
@@ -743,7 +799,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
     switch (nir->info.stage) {
     case MESA_SHADER_VERTEX:
        panfrost_build_vs_key(ctx, &key->vs, uncompiled);
-@@ -370,7 +549,32 @@
+@@ -370,7 +553,32 @@
  
     prog->earlyzs = pan_earlyzs_analyze(&prog->info);
  
@@ -777,7 +833,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
  }
  
  static void
-@@ -414,10 +618,14 @@
+@@ -414,10 +622,14 @@
     struct panfrost_shader_key key = {0};
     panfrost_build_key(ctx, &key, uncompiled);
  
@@ -796,7 +852,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
           break;
        }
     }
-@@ -488,6 +696,14 @@
+@@ -488,6 +700,14 @@
     struct panfrost_device *dev = pan_device(pctx->screen);
     pan_shader_preprocess(nir, panfrost_device_gpu_id(dev));
  
@@ -811,7 +867,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
     if (nir->info.stage == MESA_SHADER_FRAGMENT)
        so->noperspective_varyings =
           pan_nir_collect_noperspective_varyings_fs(nir);
-@@ -551,10 +767,15 @@
+@@ -551,10 +771,15 @@
     struct panfrost_uncompiled_shader *cso =
        (struct panfrost_uncompiled_shader *)so;
  
@@ -831,7 +887,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
     }
  
     if (cso->xfb) {
-@@ -605,7 +826,7 @@
+@@ -605,7 +830,7 @@
     ctx->uncompiled[PIPE_SHADER_COMPUTE] = uncompiled;
  
     ctx->prog[PIPE_SHADER_COMPUTE] =
@@ -840,7 +896,7 @@ Needs 0004-panfrost-buffer-ranges.patch, which defines panfrost_buffer_range_is_
  }
  
  static void
-@@ -614,8 +835,7 @@
+@@ -614,8 +839,7 @@
  {
     struct panfrost_device *dev = pan_device(pipe->screen);
     struct panfrost_uncompiled_shader *uncompiled = cso;

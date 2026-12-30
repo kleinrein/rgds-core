@@ -108,7 +108,9 @@ void App::volume_row(SDL_Renderer* r, int y) {
 
 void App::choice(SDL_Renderer* r, int x, int y, const std::string& title, bool selected, bool focused) {
     move_element(uint32_t(x + y), x, y, 280, 48, focused && selected);
-    if (world_visible()) {
+    if (world_visible() && world().breeze) {
+        breeze_surface(r, {x, y, 280, 48}, theme.at(selected ? "accent" : "panel"), focused && selected, false);
+    } else if (world_visible()) {
         world_controls(r, {x, y, 280, 48}, theme.at(selected ? "accent" : focused ? "focus" : "panel"), 0);
     } else {
         alpha_round(r, x, y + 3, 280, 48, 12, shadow_colour(), preferences.dark ? 70 : 26);
@@ -145,7 +147,14 @@ static constexpr const char* motion_titles[] = {"Interface animations", "View tr
                                                 "Speed"};
 
 void App::settings_top(SDL_Renderer* r, int y) {
+    if (lite_settings()) {
+        return lite_panel(r, y, false);
+    }
     if (world_board() && world_stage() && media.ready(r, world().scene)) {
+        if (world().lite && !world_gallery()) {
+            const auto item = board_item(board_slot());
+            return lite_detail(r, y, locale.text(item.first), item.second);
+        }
         board_top(r, y);
         return;
     }
@@ -260,7 +269,8 @@ void App::settings_top(SDL_Renderer* r, int y) {
         symbol = SettingsIcon::Library;
         break;
     case Page::Keyboard:
-        title = edit_field == 8 || edit_field == 9     ? "Profiles"
+        title = edit_field == 21                       ? "Edit Home"
+                : edit_field == 8 || edit_field == 9   ? "Profiles"
                 : edit_field == 10                     ? "DS name"
                 : edit_field == 7                      ? "Your name"
                 : edit_field == 5                      ? "DS nickname"
@@ -708,6 +718,9 @@ void App::settings_top(SDL_Renderer* r, int y) {
             title = motion_titles[row];
         }
         const auto heading = page == Page::System ? locale.text(system_row_name(row)) : locale.text(title);
+        if (pack.lite && !network && settings.page != Page::Confirm && !world_gallery()) {
+            return lite_detail(r, y, heading, locale.text(message));
+        }
         if (screen.layout != ScreenLayout::Native) {
             world_summary(r, y, symbol, heading, message);
             return;
@@ -800,7 +813,9 @@ void App::network_status_card(SDL_Renderer* r, int y) {
             fill_round(r, bx - 16 + i * 9, by + 12 - h, 6, h, 2, i <= level ? white : blend(green, white, 45));
         }
     } else {
-        draw_settings_icon(s, r, SettingsIcon::Wifi, bx, by, 30, theme.at(radio ? "accent" : "muted"));
+        if (!world_visible() || !world_icon(r, "wifi", bx - 15, by - 15, 30)) {
+            draw_settings_icon(s, r, SettingsIcon::Wifi, bx, by, 30, theme.at(radio ? "accent" : "muted"));
+        }
         if (!radio) {
             color(r, "muted");
             for (int w = 0; w < 3; w++) {
@@ -865,6 +880,9 @@ void App::network_status_card(SDL_Renderer* r, int y) {
 }
 
 void App::settings_bottom(SDL_Renderer* r, int y) {
+    if (lite_settings()) {
+        return lite_panel(r, y, true);
+    }
     if (settings.page == Page::Photo) {
         photo_bottom(r, y);
         return;
@@ -1203,6 +1221,8 @@ void App::settings_bottom(SDL_Renderer* r, int y) {
                 } else {
                     list_row(r, y, i, "Hide this game", hidden ? "On" : "Off");
                 }
+            } else if (settings.page == Page::GameOptions && i == game_home_row()) {
+                list_row(r, y, i, "Show on Home", game_on_home() ? "On" : "Off");
             } else if (settings.page == Page::GameOptions && i == game_play_row()) {
                 const auto local = fields(player_item_folder(model.selected) / "ds-input.ini");
                 const int online = std::atoi(local.count("online") ? local.at("online").c_str() : "0");

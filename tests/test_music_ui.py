@@ -51,7 +51,7 @@ class MusicUITests(unittest.TestCase):
                 str(self.root / 'data'), '--preferences',
                 str(self.prefs), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(self.root / 'input.txt'), '--seconds',
+                str(self.root / 'input.txt'), '--until-idle', '--seconds',
                 str(seconds), '--cache-report',
                 str(self.root / 'report.json'), '--music-dir',
                 str(self.music), *extra

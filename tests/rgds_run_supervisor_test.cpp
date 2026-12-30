@@ -1695,6 +1695,9 @@ TEST(system_of_follows_play_options) {
     CHECK_EQ(sup::system_of("/data/roms/md/Sonic.bin"), std::string("md"));
     CHECK_EQ(sup::system_of("/data/roms/md/Disc.cue"), std::string("segacd"));
     CHECK_EQ(sup::system_of("/data/roms/psx/Disc.cue"), std::string("psx"));
+    CHECK_EQ(sup::system_of("/data/roms/saturn/Disc.cue"), std::string("saturn"));
+    CHECK_EQ(sup::system_of("/mnt/Roms/SS/Disc.chd"), std::string("saturn"));
+    CHECK(sup::game_triggers("saturn") == std::vector<std::string>({"l2", "r2"}));
     CHECK_EQ(sup::system_of("/mnt/Roms/PICO/cart.png"), std::string("pico8"));
     CHECK_EQ(sup::system_of("/data/roms/scummvm/anything.xyz"), std::string("scummvm"));
     CHECK_EQ(sup::system_of("/data/roms/n64/x.7z"), std::string("n64"));

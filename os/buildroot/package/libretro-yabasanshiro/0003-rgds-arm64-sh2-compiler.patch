@@ -1,0 +1,1452 @@
+An ARM64 SH-2 compiler of our own
+
+What a game's program cost was the largest part of a frame. The old one put templates one after another, each loading and
+storing the SH-2's registers in memory, in a slot of 4 KB for each block.
+
+- Registers of the SH-2 stay in registers, also around a loop. The program counter and the cycles are known while
+  compiling. Blocks go on past branches that aren't taken, and jump to each other directly.
+- Work RAM is read and written inline, everything else through the same functions as before.
+- Loops that only wait skip to the end of the time slice.
+- Code is packed in 16 MB. What a game writes over is found by marks of 32 bytes, not by blocks of a size.
+
+Checked against the interpreter with random programs: bench/saturn/make_fuzz.py.
+
+diff --git a/yabause/src/libretro/Makefile.common b/yabause/src/libretro/Makefile.common
+index 55153b4..a27c1ff 100644
+--- a/yabause/src/libretro/Makefile.common
++++ b/yabause/src/libretro/Makefile.common
+@@ -197,7 +197,9 @@ ifeq ($(DYNAREC_DEVMIYAX), 1)
+ 	ifeq ($(USE_ARM_DRC), 1)
+ 		SOURCES_S += $(SOURCE_DIR)/sh2_dynarec_devmiyax/dynalib_arm.s
+ 	else ifeq ($(USE_AARCH64_DRC), 1)
+-		SOURCES_S += $(SOURCE_DIR)/sh2_dynarec_devmiyax/dynalib_arm64.s
++		SOURCES_S += $(SOURCE_DIR)/sh2_dynarec_devmiyax/dynalib_arm64.s \
++			$(SOURCE_DIR)/sh2_dynarec_devmiyax/arm64_sh2.s
++		SOURCES_CXX += $(SOURCE_DIR)/sh2_dynarec_devmiyax/arm64_sh2.cpp
+ 	else ifeq ($(USE_X86_DRC), 1)
+ 		$(OBJECTS_S) += $(SOURCE_DIR)/sh2_dynarec_devmiyax/dynalib.obj
+ 	endif
+diff --git a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp
+index e96078e..ae0fb0a 100755
+--- a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp
++++ b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp
+@@ -36,7 +36,16 @@ extern "C" {
+ #include "scu.h"
+ }
+ 
++#include <algorithm>
++#include <stddef.h>
+ #include "DynarecSh2.h"
++#if defined(AARCH64)
++#include "arm64_sh2.h"
++extern "C" {
++extern const u8 sh2_arena_stubs[], sh2_arena_stubs_end[], sh2_enter[], sh2_leave[], sh2_get_byte[], sh2_get_word[],
++    sh2_get_long[], sh2_set_byte[], sh2_set_word[], sh2_set_long[];
++}
++#endif
+ #include "opcodes.h"
+ #if defined(WEBINTERFACE)
+ #define DEBUG_CPU
+@@ -393,7 +402,11 @@ void DumpInstX( int i, u32 pc, u16 op  )
+ 
+ #define SAFEPAGESIZE	MAXBLOCKSIZE - MAXINSTRSIZE - SEPERATORSIZE_DELAY_SLOT - SEPERATORSIZE_DELAY_AFTER - SEPERATORSIZE_NORMAL - EPILOGSIZE
+ #define MAXINSTRCNT		MAXBLOCKSIZE/(MININSTRSIZE+SEPERATORSIZE_NORMAL)
++#if !defined(AARCH64)
+ int instrSize[NUMOFBLOCKS][MAXINSTRCNT];
++#else
++static int instrSize[1][MAXINSTRCNT];
++#endif
+ 
+ #define opinit(x)	extern const unsigned short x##_size; \
+                     extern const unsigned char x##_src, x##_dest, x##_off1, x##_imm, x##_off3; \
+@@ -727,6 +740,19 @@ void CompileBlocks::Init()
+   memset((void*)dCode, 0, sizeof(Block)*NUMOFBLOCKS);
+ 
+   memset(LookupTable, 0, sizeof(LookupTable));
++  memset(code_marks, 0, sizeof(code_marks));
++#if defined(AARCH64)
++  arena = (u8*)ALLOCATE(ARENA_SIZE);
++  arena_first = (sh2_arena_stubs_end - sh2_arena_stubs + 63) & ~63;
++  memcpy(arena, sh2_arena_stubs, sh2_arena_stubs_end - sh2_arena_stubs);
++  cacheflush((uintptr_t)arena, (uintptr_t)arena + arena_first, 0);
++  arena_used = arena_first;
++  for (u32 at = 0; at < 0x100000>>1; at++) entries[at] = leaveCode();
++  for (int op = 0; op <= 0xFFFF; op++) { // what the templates counted
++    const x86op_desc & d = asm_list[dsh2_instructions[op]];
++    cost[op] = d.func == 0 ? 0 : d.delay == 0xFF ? 1 : 1 | d.cycle;
++  }
++#endif
+   memset(LookupTableRom, 0, sizeof(LookupTableRom));
+   memset(LookupTableLow, 0, sizeof(LookupTableLow));
+   memset(LookupTableC, 0, sizeof(LookupTableC));
+@@ -767,6 +793,9 @@ Block * CompileBlocks::CompileBlock(u32 pc, addrs * ParentT = NULL)
+ {
+   compile_count_++;
+ 
++#if defined(AARCH64)
++  if (arena_used + ARM64_SH2_MOST > ARENA_SIZE) flushArena();
++#endif
+   auto block_index = self_modify_block.find(pc);
+   if( block_index != self_modify_block.end()  ){
+       blockCount = block_index->second ;
+@@ -798,7 +827,8 @@ Block * CompileBlocks::CompileBlock(u32 pc, addrs * ParentT = NULL)
+         break;
+       case 0x06000000:
+         /*case 0x06100000:*/
+-        LookupTable[(g_CompleBlock[blockCount].b_addr & 0x000FFFFF) >> 1] = NULL;
++        if (LookupTable[(g_CompleBlock[blockCount].b_addr & 0x000FFFFF) >> 1] == &g_CompleBlock[blockCount])
++          setHigh((g_CompleBlock[blockCount].b_addr & 0x000FFFFF) >> 1, NULL);
+         //LOG("%d, %08X is removed due to overflow", blockCount, g_CompleBlock[blockCount].b_addr);
+         break;
+       default:
+@@ -818,6 +848,26 @@ Block * CompileBlocks::CompileBlock(u32 pc, addrs * ParentT = NULL)
+   return &g_CompleBlock[blockCount];
+ }
+ 
++#if defined(AARCH64)
++const u8 * CompileBlocks::leaveCode() { return arena + (sh2_leave - sh2_arena_stubs); }
++
++// The arena is full, after some 16 MB of code: everything is compiled again as it is needed
++void CompileBlocks::flushArena() {
++  for (int i = 0; i < NUMOFBLOCKS; i++) {
++    g_CompleBlock[i].b_addr = 0;
++    g_CompleBlock[i].room = 0;
++  }
++  for (u32 at = 0; at < 0x100000>>1; at++) if (LookupTable[at] != NULL) setHigh(at, NULL);
++  memset(LookupTableRom, 0, sizeof(LookupTableRom));
++  memset(LookupTableLow, 0, sizeof(LookupTableLow));
++  memset(LookupTableC, 0, sizeof(LookupTableC));
++  memset(code_marks, 0, sizeof(code_marks));
++  self_modify_block.clear();
++  LastMakeBlock = 0;
++  arena_used = arena_first;
++}
++#endif
++
+ void CompileBlocks::ShowStatics() {
+   //LOG("Compile\t%d\t%d\t%d\n", compile_count_, exec_count_, remove_count_);
+   compile_count_ = 0;
+@@ -898,6 +948,36 @@ int CompileBlocks::EmmitCode(Block *page, addrs * ParentT )
+   u32 calsize;
+   std::unordered_map<u32, uintptr_t> addr_map;
+ 
++#if defined(AARCH64)
++  static u32 made[ARM64_SH2_MOST / 4];
++  u8 * to = page->room != 0 ? page->code : arena + arena_used;
++  u32 last = 0, size = arm64_sh2_compile((u8*)made, to, arena, start_addr, &last, cost);
++  if (size == 0) return -1;
++  if (page->room != 0 && size > page->room) { // code that changed and grew
++    page->room = 0;
++    to = arena + arena_used;
++    size = arm64_sh2_compile((u8*)made, to, arena, start_addr, &last, cost);
++  }
++  memcpy(to, made, size);
++  cacheflush((uintptr_t)to, (uintptr_t)to + size, 0);
++  if (page->room == 0) {
++    page->room = (size + 15) & ~15;
++    arena_used += page->room;
++  }
++  page->code = to;
++  page->flags = 0;
++  page->e_addr = last;
++  if (ParentT) {
++    const u32 start = adress_mask(start_addr);
++    for (u32 at = start; at <= adress_mask(last); at++) {
++      addrs & list = ParentT[at];
++      if (std::find(list.begin(), list.end(), start) == list.end()) list.push_back(start);
++      code_marks[at >> 4] = 1;
++    }
++  }
++  return 0;
++#endif
++
+   startptr = ptr = page->code;
+ 
+   i = 0;
+@@ -1270,6 +1350,18 @@ int CompileBlocks::EmmitCode(Block *page, addrs * ParentT )
+ 
+ DynarecSh2::DynarecSh2() {
+   m_pDynaSh2     = new tagSH2;
++  memset((void*)m_pDynaSh2, 0, sizeof(tagSH2));
++#if defined(AARCH64)
++  static_assert(offsetof(tagSH2, exitcount) == 160 && offsetof(tagSH2, memcycle) == 168 &&
++                offsetof(tagSH2, high_ram) == 176 && offsetof(tagSH2, entries) == 192 && offsetof(tagSH2, cxx) == 216,
++                "arm64_sh2.s counts on these");
++  m_pDynaSh2->cxx[0] = (uintptr_t)memGetByte;
++  m_pDynaSh2->cxx[1] = (uintptr_t)memGetWord;
++  m_pDynaSh2->cxx[2] = (uintptr_t)memGetLong;
++  m_pDynaSh2->cxx[3] = (uintptr_t)memSetByte;
++  m_pDynaSh2->cxx[4] = (uintptr_t)memSetWord;
++  m_pDynaSh2->cxx[5] = (uintptr_t)memSetLong;
++#endif
+   m_pDynaSh2->getmembyte = (uintptr_t)memGetByte;
+   m_pDynaSh2->getmemword = (uintptr_t)memGetWord;
+   m_pDynaSh2->getmemlong = (uintptr_t)memGetLong;
+@@ -1279,6 +1371,11 @@ DynarecSh2::DynarecSh2() {
+   m_pDynaSh2->eachclock = (uintptr_t)DebugEachClock;
+ 
+   m_pCompiler = CompileBlocks::getInstance();
++#if defined(AARCH64)
++  m_pDynaSh2->marks = m_pCompiler->code_marks;
++  m_pDynaSh2->entries = m_pCompiler->entries;
++  m_pDynaSh2->low_blocks = m_pCompiler->LookupTableLow;
++#endif
+   m_ClockCounter = 0;
+   m_IntruptTbl.clear();
+   m_bIntruptSort = true;
+@@ -1290,7 +1387,7 @@ DynarecSh2::DynarecSh2() {
+   ctx_ = NULL;
+   mtx_ = YabThreadCreateMutex();
+   logenable_ = false;
+-  memcycle_ = 0;
++  m_pDynaSh2->memcycle = 0;
+ }
+ 
+ DynarecSh2::~DynarecSh2(){
+@@ -1298,6 +1395,10 @@ DynarecSh2::~DynarecSh2(){
+ }
+ 
+ void DynarecSh2::ResetCPU(){
++#if defined(AARCH64)
++  m_pDynaSh2->high_ram = HighWram;
++  m_pDynaSh2->low_ram = LowWram;
++#endif
+   memset((void*)m_pDynaSh2->GenReg, 0, sizeof(u32) * 16);
+   memset((void*)m_pDynaSh2->CtrlReg, 0, sizeof(u32) * 3);
+   memset((void*)m_pDynaSh2->SysReg, 0, sizeof(u32) * 6);
+@@ -1312,7 +1413,7 @@ void DynarecSh2::ResetCPU(){
+   pre_exe_count_ = 0;
+   interruput_chk_cnt_ = 0;
+   interruput_cnt_ = 0;
+-  memcycle_ = 0;
++  m_pDynaSh2->memcycle = 0;
+   m_IntruptTbl.clear();
+ }
+ 
+@@ -1343,14 +1444,14 @@ void DynarecSh2::ExecuteCount( u32 Count ) {
+   //if ((GET_SR() & 0xF0) < GET_ICOUNT()) {
+   //  this->CheckInterupt();
+   //}
+-  memcycle_ = 0;
++  m_pDynaSh2->memcycle = 0;
+   while (m_pDynaSh2->SysReg[4] < targetcnt) {
+     if (Execute() == IN_INFINITY_LOOP ) {
+         SET_COUNT(targetcnt);
+         loopskip_cnt_++;
+     }
+-    m_pDynaSh2->SysReg[4] += memcycle_;
+-    memcycle_ = 0;
++    m_pDynaSh2->SysReg[4] += m_pDynaSh2->memcycle;
++    m_pDynaSh2->memcycle = 0;
+     //printf("%d/%d\n",GET_COUNT(),targetcnt);
+   }
+ 
+@@ -1444,7 +1545,7 @@ inline int DynarecSh2::Execute(){
+       if (yabsys.emulatebios) {
+         ctx_->cycles = 0;
+          BiosHandleFunc(ctx_);
+-         memcycle_ += ctx_->cycles;
++         m_pDynaSh2->memcycle += ctx_->cycles;
+         return 0;
+       }
+       pBlock = m_pCompiler->LookupTableRom[(GET_PC() & 0x000FFFFF) >> 1];
+@@ -1485,7 +1586,7 @@ inline int DynarecSh2::Execute(){
+           Undecoded();
+           return IN_INFINITY_LOOP;
+         }
+-        m_pCompiler->LookupTable[(GET_PC() & 0x000FFFFF) >> 1] = pBlock;
++        m_pCompiler->setHigh((GET_PC() & 0x000FFFFF) >> 1, pBlock);
+       }
+       break;
+ 
+@@ -1530,6 +1631,8 @@ inline int DynarecSh2::Execute(){
+   else {
+     ((dynaFunc)((void*)(pBlock->code)))(m_pDynaSh2);
+   }
++#elif defined(AARCH64)
++  ((void(*)(tagSH2*, const u8*))(void*)(m_pCompiler->arena + (sh2_enter - sh2_arena_stubs)))(m_pDynaSh2, pBlock->code);
+ #else
+   ((dynaFunc)((void*)(pBlock->code)))(m_pDynaSh2);
+ #endif
+@@ -1630,6 +1733,7 @@ int DynarecSh2::InterruptRutine(u8 Vector, u8 level)
+     u32 prepc = m_pDynaSh2->SysReg[3];
+ 
+     interruput_cnt_++;
++    if (memGetWord(prepc) == 0x001B) m_pDynaSh2->SysReg[3] += 2; // RG DS: it slept until now, and goes on after that
+     m_pDynaSh2->GenReg[15] -= 4;
+     MappedMemoryWriteLong(m_pDynaSh2->GenReg[15], m_pDynaSh2->CtrlReg[0],NULL);
+     m_pDynaSh2->GenReg[15] -= 4;
+diff --git a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h
+index 2f48955..28f60a3 100755
+--- a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h
++++ b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h
+@@ -87,7 +87,12 @@ typedef map<u32, CompileStaticsNode> MapCompileStatics;
+ // Structs
+ //****************************************************
+ 
++#if defined(AARCH64)
++const int NUMOFBLOCKS = 1024*16; // RG DS: their code is in one arena, each as long as it is
++const u32 ARENA_SIZE = 16 * 1024 * 1024;
++#else
+ const int NUMOFBLOCKS = 1024*4;
++#endif
+ //const int MAXBLOCKSIZE = 3072-(4*4);
+ const int MAXBLOCKSIZE = 4096;
+ #define MAINMEMORY_SIZE (0x100000);
+@@ -95,7 +100,12 @@ const int MAXBLOCKSIZE = 4096;
+ 
+ struct Block
+ {
++#if defined(AARCH64)
++  u8 * code;
++  u32 room; // bytes of the arena it may use again
++#else
+   u8  code[MAXBLOCKSIZE];
++#endif
+   u32 b_addr; //beginning PC
+   u32 e_addr; //ending PC
+   u32 id;
+@@ -121,6 +131,20 @@ struct tagSH2
+   uintptr_t setmemlong;
+   uintptr_t eachclock;
+   u32 exitcount;
++#if defined(AARCH64)
++  // RG DS: read by their offsets, see arm64_sh2.s
++  u32 pad;
++  u32 memcycle;
++  u32 spare;
++  u8 * high_ram;
++  u8 * marks;
++  const u8 ** entries;
++  u8 * low_ram;
++  struct Block ** low_blocks;
++  uintptr_t cxx[6];
++#else
++  u32 memcycle;
++#endif
+ };
+ 
+ // Instruction
+@@ -234,9 +258,32 @@ public:
+   
+   std::unordered_map<u32, int> self_modify_block;
+ 
++  // RG DS: whether code was compiled in these 32 bytes of high RAM. A write looked at its place in LookupParentTable
++  // for that: 12 MB of lists spread out beside 1 MB of RAM.
++  u8 code_marks[0x100000>>5];
++#if defined(AARCH64)
++  const u8 * entries[0x100000>>1]; // the code for each PC in high RAM, or the way out
++  u8 * arena;
++  u32 arena_used;
++  u32 arena_first;
++  u8 cost[MAX_INSTSIZE];
++  void flushArena();
++#endif
++
++  // The block for a PC in high RAM
++  inline void setHigh(u32 at, Block * block) {
++    LookupTable[at] = block;
++#if defined(AARCH64)
++    entries[at] = block != NULL ? block->code : leaveCode();
++#endif
++  }
++#if defined(AARCH64)
++  const u8 * leaveCode();
++#endif
++
+   inline void setDirty(u32 addr) {
+     addr = adress_mask(addr);
+-    if (LookupParentTable[addr].size() == 0) return;
++    if (!code_marks[addr >> 4] || LookupParentTable[addr].empty()) return;
+     for (auto it = LookupParentTable[addr].begin(); it != LookupParentTable[addr].end(); it++) {
+       if (LookupTable[*it] != NULL) {
+         for (u32 i = adress_mask(LookupTable[*it]->b_addr) ; i <= adress_mask(LookupTable[*it]->e_addr); i++ ) {
+@@ -247,7 +294,7 @@ public:
+          LOG("%d %08X is removed", LookupTable[*it]->id, (*it) << 1);
+         remove_count_++;
+         self_modify_block[ (((*it) << 1) | 0x06000000) ] = LookupTable[*it]->id;
+-        LookupTable[*it] = NULL;
++        setHigh(*it, NULL);
+       }
+     }
+     LookupParentTable[addr].clear();
+@@ -335,7 +382,6 @@ public:
+   }
+ 
+   u32 addcycle_ = 0;
+-  u32 memcycle_ = 0;
+   void ShowStatics();
+   void ShowCompileInfo();
+   void ResetCompileInfo();
+diff --git a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp
+index 4c3aa02..06e5521 100755
+--- a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp
++++ b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp
+@@ -409,7 +409,7 @@ void memSetByte(u32 addr , u8 data )
+   case 0x00200000:
+     block->LookupTableLow[  (addr&0x000FFFFF)>>1 ] = NULL;
+     T2WriteByte(LowWram, addr & 0xFFFFF, data);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 7;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 7;
+     dynaFree();
+     return;
+     break;
+@@ -421,7 +421,7 @@ void memSetByte(u32 addr , u8 data )
+     block->LookupTable[ (addr&0x000FFFFF)>>1 ] = NULL;
+ #endif
+     T2WriteByte(HighWram, addr & 0xFFFFF, data);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 2;
+     dynaFree();
+     return;
+     break;
+@@ -434,7 +434,7 @@ void memSetByte(u32 addr , u8 data )
+     }
+   }
+   MappedMemoryWriteByte(addr, data, &cycle);
+-  DynarecSh2::CurrentContext->memcycle_ += cycle;
++  DynarecSh2::CurrentContext->getDynaSh()->memcycle += cycle;
+   dynaFree();
+ }
+ 
+@@ -451,7 +451,7 @@ void memSetWord(u32 addr, u16 data )
+    case 0x00200000:
+     block->LookupTableLow[ (addr&0x000FFFFF)>>1 ] = NULL;
+     T2WriteWord(LowWram, addr & 0xFFFFF, data);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 7;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 7;
+     dynaFree();
+     return;
+     break;
+@@ -463,7 +463,7 @@ void memSetWord(u32 addr, u16 data )
+      block->LookupTable[(addr & 0x000FFFFF) >> 1] = NULL;
+ #endif
+     T2WriteWord(HighWram, addr & 0xFFFFF, data);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 2;
+     dynaFree();
+     return;
+    }
+@@ -476,7 +476,7 @@ void memSetWord(u32 addr, u16 data )
+     }
+   }
+   MappedMemoryWriteWord(addr, data, &cycle);
+-  DynarecSh2::CurrentContext->memcycle_ += cycle;
++  DynarecSh2::CurrentContext->getDynaSh()->memcycle += cycle;
+   dynaFree();
+ }
+ 
+@@ -494,7 +494,7 @@ void memSetLong(u32 addr , u32 data )
+     block->LookupTableLow[ (addr & 0x000FFFFF)>>1  ] = NULL;
+     block->LookupTableLow[ ((addr & 0x000FFFFF)>>1) + 1 ] = NULL;
+     T2WriteLong(LowWram, addr & 0xFFFFF, data);
+-    if(addr&0x20000000) DynarecSh2::CurrentContext->memcycle_ += 7;
++    if(addr&0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 7;
+     dynaFree();
+     return;
+     break;
+@@ -508,7 +508,7 @@ void memSetLong(u32 addr , u32 data )
+     block->LookupTable[((addr & 0x000FFFFF) >> 1) + 1] = NULL;
+ #endif
+     T2WriteLong(HighWram, addr & 0xFFFFF, data);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 2;
+     dynaFree();
+     return;
+     break;
+@@ -521,7 +521,7 @@ void memSetLong(u32 addr , u32 data )
+     }
+   }
+   MappedMemoryWriteLong(addr, data, &cycle);
+-  DynarecSh2::CurrentContext->memcycle_ += cycle;
++  DynarecSh2::CurrentContext->getDynaSh()->memcycle += cycle;
+   dynaFree();
+ }
+ 
+@@ -536,20 +536,20 @@ u8 memGetByte(u32 addr)
+     // Low Memory
+   case 0x00200000:
+     val = T2ReadByte(LowWram, addr & 0xFFFFF);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 4;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 4;
+     dynaFree();
+     return val;
+     break;
+     // High Memory
+   case 0x06000000:
+     val = T2ReadByte(HighWram, addr & 0xFFFFF);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 2;
+     dynaFree();
+     return val;
+     break;
+   }
+   val = MappedMemoryReadByte(addr, &cycle);
+-  DynarecSh2::CurrentContext->memcycle_ += cycle;
++  DynarecSh2::CurrentContext->getDynaSh()->memcycle += cycle;
+   dynaFree();
+   return val;
+ }
+@@ -565,20 +565,20 @@ u16 memGetWord(u32 addr)
+   // Low Memory
+   case 0x00200000:
+     val = T2ReadWord(LowWram, addr & 0xFFFFF);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 4;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 4;
+     dynaFree();
+     return val;
+     break;
+     // High Memory
+   case 0x06000000:
+     val = T2ReadWord(HighWram, addr & 0xFFFFF);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 2;
+     dynaFree();
+     return val;
+     break;
+   }
+   val = MappedMemoryReadWord(addr, &cycle);
+-  DynarecSh2::CurrentContext->memcycle_ += cycle;
++  DynarecSh2::CurrentContext->getDynaSh()->memcycle += cycle;
+   dynaFree();
+   return val;
+ }
+@@ -593,20 +593,20 @@ u32 memGetLong(u32 addr)
+   // Low Memory
+   case 0x00200000:
+     val = T2ReadLong(LowWram, addr & 0xFFFFF);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 4;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 4;
+     dynaFree();
+     return val;
+     break;
+     // High Memory
+   case 0x06000000:
+     val = T2ReadLong(HighWram, addr & 0xFFFFF);
+-    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->getDynaSh()->memcycle += 2;
+     dynaFree();
+     return val;
+     break;
+   }
+   val = MappedMemoryReadLong(addr, &cycle);
+-  DynarecSh2::CurrentContext->memcycle_ += cycle;
++  DynarecSh2::CurrentContext->getDynaSh()->memcycle += cycle;
+   dynaFree();
+   return val;
+ }
+diff --git a/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.cpp b/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.cpp
+new file mode 100644
+index 0000000..b63b8bf
+--- /dev/null
++++ b/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.cpp
+@@ -0,0 +1,723 @@
++/* RG DS: an SH-2 to ARM64 compiler. Part of YabaSanshiro, GPL-2.0-or-later.
++ *
++ * dynalib_arm64.s pasted a template per instruction, each of which read its registers from memory, wrote them back and
++ * counted PC and cycles. Here the SH-2's registers have registers of their own from their first use to the end of the
++ * block, PC is known while compiling, cycles are added where someone looks at them, a block goes on past a branch that
++ * is not taken, a loop keeps its registers, and a block jumps straight to the next one. arm64_sh2.s has the register
++ * use and the memory functions. */
++#if defined(AARCH64)
++extern "C" {
++#include "memory.h"
++}
++#include "arm64_sh2.h"
++#include <stddef.h>
++#include <string.h>
++
++extern "C" {
++extern const u8 sh2_arena_stubs[], sh2_leave[], sh2_get_byte[], sh2_get_word[], sh2_get_long[], sh2_set_byte[],
++    sh2_set_word[], sh2_set_long[];
++}
++
++namespace {
++enum { MOST = 192, SR = 26, CLOCK = 21, LIMIT = 25, PC = 20, ZR = 31 };
++enum { AT_SR = 64, AT_GBR = 68, AT_VBR = 72, AT_MACH = 76, AT_MACL = 80, AT_PR = 84, AT_ICOUNT = 96 };
++enum Cond { EQ, NE, CS, CC, MI, PL, VS, VC, HI, LS, GE, LT, GT, LE };
++const u8 HOST[16] = {22, 23, 24, 27, 28, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14};
++
++inline int N(u16 op) { return op >> 8 & 15; }
++inline int M(u16 op) { return op >> 4 & 15; }
++inline s32 imm8(u16 op) { return (s8)op; }
++inline bool conditional(u16 op) { return (op & 0xF900) == 0x8900; } /* 89 8B 8D 8F */
++inline bool ends(u16 op) {                                        /* after this one (and its delay slot) */
++    int t = op >> 12;
++    if (t == 0xA || t == 0xB || (op & 0xFF00) == 0xC300) return true;
++    if (op == 0x000B || op == 0x002B || op == 0x001B) return true;                 /* rts rte sleep */
++    u16 k = op & 0xF0FF;
++    return k == 0x0003 || k == 0x0023 || k == 0x400B || k == 0x402B || k == 0x400E || k == 0x4007;
++}
++inline bool has_slot(u16 op) {
++    int t = op >> 12;
++    u16 k = op & 0xF0FF;
++    return t == 0xA || t == 0xB || op == 0x000B || op == 0x002B || k == 0x0003 || k == 0x0023 || k == 0x400B ||
++           k == 0x402B || (op & 0xFD00) == 0x8D00;
++}
++inline bool branches(u16 op) {
++    return has_slot(op) || conditional(op) || (op & 0xFF00) == 0xC300;
++}
++inline u32 target(u16 op, u32 pc) {
++    if (op >> 12 >= 0xA && op >> 12 <= 0xB) return pc + 4 + ((s32)((u32)op << 20) >> 19);
++    return pc + 4 + imm8(op) * 2;
++}
++
++/* The registers an instruction may use */
++u32 touches(u16 op) {
++    u32 n = 1u << N(op), m = 1u << M(op);
++    switch (op >> 12) {
++    case 0:
++        switch (op & 15) {
++        case 4: case 5: case 6: case 12: case 13: case 14: return n | m | 1;
++        case 7: case 15: return n | m;
++        case 2: case 3: case 10: return n;
++        case 9: return M(op) == 2 ? n : 0;
++        case 11: return op == 0x002B ? 1u << 15 : 0;
++        }
++        return 0;
++    case 4: return (op & 15) == 15 ? n | m : n;
++    case 1: case 2: case 3: case 5: case 6: return n | m;
++    case 7: case 9: case 13: case 14: return n;
++    case 8: return N(op) < 8 ? m | 1 : N(op) == 8 ? 1 : 0;
++    case 12: return N(op) == 3 ? 1u << 15 : 1;
++    }
++    return 0;
++}
++
++/* Whether a loop holding it could be one that only waits: what it reads and sets, bit 16 for T */
++bool waits(u16 op, u32 *rd, u32 *wr) {
++    const u32 n = 1u << N(op), m = 1u << M(op), T = 1u << 16;
++    *rd = *wr = 0;
++    if (op == 0x0009) return true;
++    if (conditional(op)) { *rd = T; return true; }
++    switch (op >> 12) {
++    case 0:
++        if ((op & 15) >= 12 && (op & 15) <= 14) { *rd = m | 1; *wr = n; return true; }
++        if ((op & 0xFF) == 0x29) { *rd = T; *wr = n; return true; }
++        return false;
++    case 2:
++        if ((op & 15) == 8) { *rd = n | m; *wr = T; return true; }
++        if ((op & 15) >= 9 && (op & 15) <= 11) { *rd = n | m; *wr = n; return true; }
++        return false;
++    case 3:
++        switch (op & 15) {
++        case 0: case 2: case 3: case 6: case 7: *rd = n | m; *wr = T; return true;
++        case 8: case 12: *rd = n | m; *wr = n; return true;
++        }
++        return false;
++    case 4:
++        switch (op & 0xFF) {
++        case 0x11: case 0x15: *rd = n; *wr = T; return true;
++        case 0x00: case 0x01: case 0x04: case 0x05: case 0x20: case 0x21: *rd = n; *wr = n | T; return true;
++        case 0x08: case 0x09: case 0x18: case 0x19: case 0x28: case 0x29: *rd = n; *wr = n; return true;
++        }
++        return false;
++    case 5: *rd = m; *wr = n; return true;
++    case 6:
++        if (((op & 15) >= 4 && (op & 15) <= 6) || (op & 15) == 10) return false;
++        *rd = m; *wr = n; return true;
++    case 7: *rd = n; *wr = n; return true;
++    case 8:
++        if (N(op) == 4 || N(op) == 5) { *rd = m; *wr = 1; return true; }
++        if (N(op) == 8) { *rd = 1; *wr = T; return true; }
++        return false;
++    case 9: case 13: case 14: *wr = n; return true;
++    case 10: return true; /* bra */
++    case 12:
++        if (N(op) >= 4 && N(op) <= 7) { *wr = 1; return true; }
++        if (N(op) == 8 || N(op) == 12) { *rd = 1; *wr = T; return true; }
++        if (N(op) >= 9 && N(op) <= 11) { *rd = *wr = 1; return true; }
++        return false;
++    }
++    return false;
++}
++
++struct State { u32 in, dirty, cycles; };
++struct Base { bool moving; u32 pc; }; /* where a PC relative instruction counts from: known, or w20 - 2 */
++struct Later { u32 at; State s; int branch; u32 pc; };
++
++struct Compiler {
++    u8 *start;
++    ptrdiff_t away; /* from where the code is written to where it will run */
++    u32 *p;
++    const u8 *stubs, *cycles;
++    State s;
++    u32 first;
++    int count;
++    u16 ops[MOST + 1];
++    u32 loop[MOST + 1];    /* registers of the loops that come back here, 0: none do; bit 31 marks a loop without any */
++    bool idle[MOST + 1];   /* the branch here closes a loop that only waits */
++    u32 label[MOST + 1];   /* where such a place starts */
++    State at[MOST + 1];
++    Later later[MOST * 2];
++    int laters;
++
++    void put(u32 w) { *p++ = w; }
++    u32 here() { return (u32)((u8 *)p - start); }
++
++    /* --- ARM64 --- */
++    void ldr(int t, int at, int base = 19) { put(0xB9400000 | (at / 4) << 10 | base << 5 | t); }
++    void str(int t, int at, int base = 19) { put(0xB9000000 | (at / 4) << 10 | base << 5 | t); }
++    void ldp(int a, int b, int at) { put(0x29400000 | (at / 4) << 15 | b << 10 | 19 << 5 | a); }
++    void stp(int a, int b, int at) { put(0x29000000 | (at / 4) << 15 | b << 10 | 19 << 5 | a); }
++    void rrr(u32 op, int d, int n, int m) { put(op | m << 16 | n << 5 | d); }
++    void mov(int d, int m) { if (d != m) rrr(0x2A000000, d, ZR, m); }
++    void add(int d, int n, int m) { rrr(0x0B000000, d, n, m); }
++    void sub(int d, int n, int m) { rrr(0x4B000000, d, n, m); }
++    void addi(int d, int n, s32 i) {
++        if (i == 0) { mov(d, n); return; }
++        put((i < 0 ? 0x51000000u : 0x11000000u) | (u32)(i < 0 ? -i : i) << 10 | n << 5 | d);
++    }
++    void cmp(int n, int m) { rrr(0x6B000000, ZR, n, m); }
++    void cmpi(int n, s32 i) {
++        put((i < 0 ? 0x31000000u : 0x71000000u) | (u32)(i < 0 ? -i : i) << 10 | n << 5 | ZR);
++    }
++    void tst(int n, int m) { rrr(0x6A000000, ZR, n, m); }
++    void ubfm(int d, int n, int r, int e) { put(0x53000000 | r << 16 | e << 10 | n << 5 | d); }
++    void sbfm(int d, int n, int r, int e) { put(0x13000000 | r << 16 | e << 10 | n << 5 | d); }
++    void lsl(int d, int n, int i) { ubfm(d, n, (32 - i) & 31, 31 - i); }
++    void lsr(int d, int n, int i) { ubfm(d, n, i, 31); }
++    void ror(int d, int n, int i) { put(0x13800000 | n << 16 | i << 10 | n << 5 | d); }
++    void bit(int d, int n, int i) { ubfm(d, n, i, i); } /* one bit, to bit 0 */
++    void bfi(int d, int n, int at, int width) { put(0x33000000 | ((32 - at) & 31) << 16 | (width - 1) << 10 | n << 5 | d); }
++    void cset(int d, int c) { put(0x1A9F07E0 | (c ^ 1) << 12 | d); }
++    void constant(int d, u32 v) {
++        if (v < 0x10000) put(0x52800000 | v << 5 | d);
++        else if (~v < 0x10000) put(0x12800000 | (~v & 0xFFFF) << 5 | d);
++        else if (!(v & 0xFFFF)) put(0x52A00000 | (v >> 16) << 5 | d);
++        else { put(0x52800000 | (v & 0xFFFF) << 5 | d); put(0x72A00000 | (v >> 16) << 5 | d); }
++    }
++    void jump(const u8 *stub, bool call) {
++        const u8 *to = stubs + (stub - sh2_arena_stubs);
++        put((call ? 0x94000000 : 0x14000000) | ((u32)((to - ((u8 *)p + away)) >> 2) & 0x3FFFFFF));
++    }
++    void branch(u32 to) { put(0x14000000 | ((u32)((s32)(to - here()) >> 2) & 0x3FFFFFF)); }
++    void when(int c, u32 to) { put(0x54000000 | ((u32)((s32)(to - here()) >> 2) & 0x7FFFF) << 5 | c); }
++    u32 test(bool set) { u32 at = here(); put((set ? 0x37000000 : 0x36000000) | SR); return at; } /* on T, to be aimed */
++    void aim(u32 at) {
++        u32 *w = (u32 *)(start + at), far = (here() - at) >> 2;
++        if ((*w & 0x7E000000) == 0x36000000) *w |= (far & 0x3FFF) << 5;
++        else *w |= (far & 0x7FFFF) << 5;
++    }
++
++    /* --- the SH-2's registers --- */
++    int r(int n) {
++        if (!(s.in >> n & 1)) { ldr(HOST[n], n * 4); s.in |= 1u << n; }
++        return HOST[n];
++    }
++    int w(int n) { s.in |= 1u << n; s.dirty |= 1u << n; return HOST[n]; }
++    int rw(int n) { r(n); return w(n); }
++    void load(u32 mask) {
++        mask &= 0xFFFF & ~s.in;
++        s.in |= mask;
++        for (int n = 0; n < 16; n++)
++            if (mask >> n & 1) {
++                if (n < 15 && mask >> (n + 1) & 1) { ldp(HOST[n], HOST[n + 1], n * 4); n++; }
++                else ldr(HOST[n], n * 4);
++            }
++    }
++    void store(u32 mask) {
++        mask &= s.dirty;
++        s.dirty &= ~mask;
++        for (int n = 0; n < 16; n++)
++            if (mask >> n & 1) {
++                if (n < 15 && mask >> (n + 1) & 1) { stp(HOST[n], HOST[n + 1], n * 4); n++; }
++                else str(HOST[n], n * 4);
++            }
++    }
++    void clock() { if (s.cycles) addi(CLOCK, CLOCK, s.cycles); s.cycles = 0; }
++    void setT(int c) { cset(10, c); bfi(SR, 10, 0, 1); }
++    void T(int from) { bfi(SR, from, 0, 1); }
++    void status(int from) { constant(10, 0x3F3); rrr(0x0A000000, SR, from, 10); }
++
++    /* --- memory --- */
++    void get(int size) { jump(size == 1 ? sh2_get_byte : size == 2 ? sh2_get_word : sh2_get_long, true); }
++    void set(int size) { jump(size == 1 ? sh2_set_byte : size == 2 ? sh2_set_word : sh2_set_long, true); }
++    void got(int n, int size) {
++        if (size == 4) mov(w(n), 0);
++        else sbfm(w(n), 0, 0, size * 8 - 1);
++    }
++    void literal(int n, Base b, u32 disp, int size) {
++        if (b.moving) {
++            addi(0, PC, 2);                      /* w20 is where it goes: that - 2 + 4 */
++            if (size == 4) put(0x121E7400);      /* and w0, w0, #~3 */
++            addi(0, 0, disp);
++        } else {
++            u32 at = (size == 4 ? (b.pc + 4) & ~3u : b.pc + 4) + disp;
++            if (at >> 20 == 0x060) {
++                at &= 0xFFFFF;
++                put(0x91400000 | (at >> 12) << 10 | 17 << 5 | 10); /* add x10, x17, #.., lsl #12 */
++                if (size == 4) { ldr(w(n), at & 0xFFF, 10); ror(HOST[n], HOST[n], 16); }
++                else put(0x79C00000 | ((at & 0xFFF) / 2) << 10 | 10 << 5 | w(n)); /* ldrsh */
++                return;
++            }
++            constant(0, at);
++        }
++        get(size);
++        got(n, size);
++    }
++
++    /* --- ways out --- */
++    void leave(u32 pc, bool look, bool idle_loop = false) {
++        store(~0u);
++        constant(PC, pc);
++        clock();
++        if (idle_loop) { /* nothing changes before the time is up */
++            cmp(CLOCK, LIMIT);
++            put(0x1A800000 | LIMIT << 16 | CS << 12 | CLOCK << 5 | CLOCK); /* csel w21, w21, w25, hs */
++            jump(sh2_leave, false);
++            return;
++        }
++        if (look) interrupts();
++        if (pc >> 20 != 0x060) { jump(sh2_leave, false); return; }
++        cmp(CLOCK, LIMIT);
++        when(CS, here() + 16);
++        u32 at = ((pc & 0xFFFFF) >> 1) * 8;
++        put(0x91400000 | (at >> 12) << 10 | 15 << 5 | 10);
++        put(0xF9400000 | ((at & 0xFFF) / 8) << 10 | 10 << 5 | 10);
++        put(0xD61F0000 | 10 << 5);
++        jump(sh2_leave, false);
++    }
++    void leave_moving(bool look) { /* to w20 */
++        store(~0u);
++        clock();
++        if (look) interrupts();
++        cmp(CLOCK, LIMIT);
++        when(CS, here() + 28);
++        lsr(10, PC, 20);
++        cmpi(10, 0x60);
++        when(NE, here() + 16);
++        ubfm(10, PC, 1, 19);
++        put(0xF8607800 | 10 << 16 | 15 << 5 | 10); /* ldr x10, [x15, x10, lsl #3] */
++        put(0xD61F0000 | 10 << 5);
++        jump(sh2_leave, false);
++    }
++    void interrupts() { /* SR changed */
++        ldr(10, AT_ICOUNT);
++        put(0x121C0C00 | SR << 5 | 11); /* and w11, w26, #0xF0 */
++        cmp(11, 10);
++        when(CS, here() + 8);
++        jump(sh2_leave, false);
++    }
++    void back(int to) { /* to a loop's start */
++        clock();
++        load(at[to].in);
++        store(~at[to].dirty);
++        cmp(CLOCK, LIMIT);
++        when(LS, label[to]);
++        leave(first + to * 2, false);
++    }
++
++    void go(u16 op, Base b);
++    void taken(int i, u32 pc);
++    int scan(u32 pc);
++    unsigned compile(u32 pc, u32 *last);
++};
++
++/* One instruction, but for branches */
++void Compiler::go(u16 op, Base b) {
++    const int n = N(op), m = M(op);
++    switch (op >> 12) {
++    case 0x0:
++        switch (op & 15) {
++        case 0x2: /* stc */
++            if (m == 0) mov(w(n), SR); else ldr(w(n), m == 1 ? AT_GBR : AT_VBR);
++            return;
++        case 0x4: case 0x5: case 0x6: {
++            int a = r(0), c = r(n), v = r(m);
++            add(0, a, c); mov(1, v); set(1 << ((op & 15) - 4));
++            return;
++        }
++        case 0x7: { int x = r(n), y = r(m); rrr(0x1B007C00, 0, x, y); str(0, AT_MACL); return; }
++        case 0x8:
++            if (op == 0x0008) bfi(SR, ZR, 0, 1);
++            else if (op == 0x0018) put(0x32000000 | SR << 5 | SR);
++            else stp(ZR, ZR, AT_MACH); /* clrmac */
++            return;
++        case 0x9:
++            if (op == 0x0019) { bfi(SR, ZR, 0, 1); bfi(SR, ZR, 8, 2); } /* div0u */
++            else if (m == 2) bit(w(n), SR, 0);
++            return;
++        case 0xA: ldr(w(n), m == 0 ? AT_MACH : m == 1 ? AT_MACL : AT_PR); return;
++        case 0xC: case 0xD: case 0xE: {
++            int a = r(0), c = r(m);
++            add(0, a, c); get(1 << ((op & 15) - 12)); got(n, 1 << ((op & 15) - 12));
++            return;
++        }
++        case 0xF: { /* mac.l */
++            mov(0, r(n)); addi(rw(n), HOST[n], 4); get(4); str(0, 172);
++            mov(0, r(m)); addi(rw(m), HOST[m], 4); get(4);
++            ldr(1, 172);
++            put(0x9B207C00 | 1 << 16);                    /* smull x0, w0, w1 */
++            ldp(11, 10, AT_MACH);
++            put(0xAA0B8000 | 10 << 5 | 10 | 11 << 16);    /* orr x10, x10, x11, lsl #32 */
++            put(0x8B000000 | 0 << 16 | 10 << 5 | 10);     /* add x10, x10, x0 */
++            u32 sat = here();
++            put(0x36080000 | SR);                         /* tbz w26, #1 */
++            put(0x9340BC00 | 10 << 5 | 11);               /* sbfx x11, x10, #0, #48 */
++            put(0xEB00001F | 10 << 16 | 11 << 5);         /* cmp x11, x10 */
++            when(EQ, here() + 12);
++            put(0x937FFC00 | 0 << 5 | 10);                /* asr x10, x0, #63 */
++            put(0xD240B800 | 10 << 5 | 10);               /* eor x10, x10, #0x7FFFFFFFFFFF */
++            aim(sat);
++            put(0xD360FC00 | 10 << 5 | 11);               /* lsr x11, x10, #32 */
++            stp(11, 10, AT_MACH);
++            return;
++        }
++        }
++        return;
++    case 0x1: { int c = r(n), v = r(m); addi(0, c, (op & 15) * 4); mov(1, v); set(4); return; }
++    case 0x2:
++        switch (op & 15) {
++        case 0x0: case 0x1: case 0x2: { int c = r(n), v = r(m); mov(0, c); mov(1, v); set(1 << (op & 15)); return; }
++        case 0x4: case 0x5: case 0x6: {
++            const int size = 1 << ((op & 15) - 4);
++            mov(1, r(m)); addi(0, r(n), -size); mov(w(n), 0); set(size);
++            return;
++        }
++        case 0x7: { /* div0s */
++            int x = r(n), y = r(m);
++            lsr(10, x, 31); lsr(11, y, 31); bfi(SR, 10, 8, 1); bfi(SR, 11, 9, 1);
++            rrr(0x4A000000, 10, 10, 11); T(10);
++            return;
++        }
++        case 0x8: { int x = r(n), y = r(m); tst(x, y); setT(EQ); return; }
++        case 0x9: { int y = r(m); rrr(0x0A000000, rw(n), HOST[n], y); return; }
++        case 0xA: { int y = r(m); rrr(0x4A000000, rw(n), HOST[n], y); return; }
++        case 0xB: { int y = r(m); rrr(0x2A000000, rw(n), HOST[n], y); return; }
++        case 0xC: { /* cmp/str: a byte of the difference is zero */
++            int x = r(n), y = r(m);
++            rrr(0x4A000000, 10, x, y); constant(11, 0x01010101); sub(11, 10, 11);
++            rrr(0x0A200000, 11, 11, 10);                  /* bic */
++            put(0x7201C000 | 11 << 5 | ZR | 0);           /* tst w11, #0x80808080 */
++            setT(NE);
++            return;
++        }
++        case 0xD: { int y = r(m); put(0x13800000 | HOST[n] << 16 | 16 << 10 | y << 5 | rw(n)); return; } /* extr */
++        case 0xE: case 0xF: {
++            int x = r(n), y = r(m);
++            if (op & 1) { sbfm(0, x, 0, 15); sbfm(1, y, 0, 15); } else { ubfm(0, x, 0, 15); ubfm(1, y, 0, 15); }
++            rrr(0x1B007C00, 0, 0, 1); str(0, AT_MACL);
++            return;
++        }
++        }
++        return;
++    case 0x3: {
++        const int k = op & 15;
++        int y = r(m), x = r(n);
++        switch (k) {
++        case 0x0: cmp(x, y); setT(EQ); return;
++        case 0x2: cmp(x, y); setT(CS); return;
++        case 0x3: cmp(x, y); setT(GE); return;
++        case 0x6: cmp(x, y); setT(HI); return;
++        case 0x7: cmp(x, y); setT(GT); return;
++        case 0x4: /* div1, without a branch: it would follow the quotient's bits */
++            w(n);
++            lsr(10, x, 31);                                 /* the bit shifted out */
++            bit(11, SR, 0);
++            put(0x0B000400 | x << 16 | 11 << 5 | x);        /* add x, w11, x, lsl #1 */
++            put(0x4A400400 | SR << 16 | SR << 5 | 1);       /* eor w1, w26, w26, lsr #1: bit 8 is Q ^ M */
++            sbfm(1, 1, 8, 8);                               /* all ones: add, else subtract */
++            rrr(0x4A200000, 0, y, 1);                       /* eon w0, y, w1 */
++            rrr(0x6B000000, ZR, ZR, 1);                     /* carry in when subtracting */
++            rrr(0x3A000000, x, x, 0);                       /* adcs */
++            cset(0, CS);
++            rrr(0x4A200000, 0, 0, 1);                       /* carry or borrow */
++            rrr(0x4A000000, 10, 10, 0);
++            put(0x4A400000 | SR << 16 | 9 << 10 | 10 << 5 | 11); /* Q = that ^ M */
++            bfi(SR, 11, 8, 1);
++            rrr(0x2A200000, 10, ZR, 10);                    /* mvn */
++            T(10);
++            return;
++        case 0x5: case 0xD:
++            put((k == 5 ? 0x9BA07C00 : 0x9B207C00) | y << 16 | x << 5 | 0);
++            put(0xD360FC00 | 0 << 5 | 1);
++            stp(1, 0, AT_MACH);
++            return;
++        case 0x8: sub(w(n), x, y); return;
++        case 0xC: add(w(n), x, y); return;
++        case 0xA: bit(10, SR, 0); cmp(ZR, 10); rrr(0x7A000000, w(n), x, y); setT(CC); return; /* subc */
++        case 0xB: rrr(0x6B000000, w(n), x, y); setT(VS); return;
++        case 0xE: bit(10, SR, 0); cmpi(10, 1); rrr(0x3A000000, w(n), x, y); setT(CS); return; /* addc */
++        case 0xF: rrr(0x2B000000, w(n), x, y); setT(VS); return;
++        }
++        return;
++    }
++    case 0x4:
++        if ((op & 15) == 15) { /* mac.w */
++            mov(0, r(m)); addi(rw(m), HOST[m], 2); get(2); sbfm(0, 0, 0, 15); str(0, 172);
++            mov(0, r(n)); addi(rw(n), HOST[n], 2); get(2); sbfm(0, 0, 0, 15);
++            ldr(1, 172);
++            put(0x9B207C00 | 1 << 16);                    /* smull x0, w0, w1 */
++            put(0xB9800000 | (AT_MACL / 4) << 10 | 19 << 5 | 10); /* ldrsw x10, macl */
++            put(0x8B000000 | 0 << 16 | 10 << 5 | 10);     /* add x10, x10, x0 */
++            u32 sat = here();
++            put(0x37080000 | SR);                         /* tbnz w26, #1 */
++            put(0xD360FC00 | 10 << 5 | 11);
++            stp(11, 10, AT_MACH);
++            u32 done = here();
++            put(0x14000000);
++            aim(sat);
++            put(0x93407C00 | 10 << 5 | 11);               /* sxtw x11, w10 */
++            put(0xEB00001F | 10 << 16 | 11 << 5);
++            when(EQ, here() + 24);
++            put(0x937FFC00 | 0 << 5 | 10);                /* asr x10, x0, #63 */
++            put(0x52007800 | 10 << 5 | 10);               /* eor w10, w10, #0x7FFFFFFF */
++            ldr(11, AT_MACH);
++            put(0x32000000 | 11 << 5 | 11);
++            str(11, AT_MACH);
++            str(10, AT_MACL);
++            *(u32 *)(start + done) |= (here() - done) >> 2;
++            return;
++        }
++        switch (op & 0xFF) {
++        case 0x00: case 0x20: { int x = rw(n); lsr(10, x, 31); lsl(x, x, 1); T(10); return; }
++        case 0x01: { int x = rw(n); T(x); lsr(x, x, 1); return; }
++        case 0x21: { int x = rw(n); T(x); sbfm(x, x, 1, 31); return; }
++        case 0x04: { int x = rw(n); ror(x, x, 31); T(x); return; }
++        case 0x05: { int x = rw(n); T(x); ror(x, x, 1); return; }
++        case 0x24: { int x = rw(n); bit(10, SR, 0); lsr(11, x, 31); put(0x0B000400 | x << 16 | 10 << 5 | x); T(11); return; }
++        case 0x25: { int x = rw(n); mov(10, SR); T(x); put(0x13800000 | x << 16 | 1 << 10 | 10 << 5 | x); return; } /* extr */
++        case 0x08: { int x = rw(n); lsl(x, x, 2); return; }
++        case 0x18: { int x = rw(n); lsl(x, x, 8); return; }
++        case 0x28: { int x = rw(n); lsl(x, x, 16); return; }
++        case 0x09: { int x = rw(n); lsr(x, x, 2); return; }
++        case 0x19: { int x = rw(n); lsr(x, x, 8); return; }
++        case 0x29: { int x = rw(n); lsr(x, x, 16); return; }
++        case 0x10: { int x = rw(n); put(0x71000400 | x << 5 | x); setT(EQ); return; }
++        case 0x11: cmpi(r(n), 0); setT(GE); return;
++        case 0x15: cmpi(r(n), 0); setT(GT); return;
++        case 0x02: case 0x12: case 0x22: case 0x03: case 0x13: case 0x23: { /* sts.l, stc.l */
++            static const u8 from[2][3] = {{AT_MACH, AT_MACL, AT_PR}, {0, AT_GBR, AT_VBR}};
++            int x = rw(n), at_ = from[op & 1][m];
++            addi(x, x, -4); mov(0, x);
++            if (at_) ldr(1, at_); else mov(1, SR);
++            set(4);
++            return;
++        }
++        case 0x06: case 0x16: case 0x26: case 0x17: case 0x27: case 0x07: { /* lds.l, ldc.l */
++            static const u8 to[2][3] = {{AT_MACH, AT_MACL, AT_PR}, {0, AT_GBR, AT_VBR}};
++            mov(0, r(n)); get(4);
++            int x = rw(n);
++            addi(x, x, 4);
++            if (to[op & 1][m]) str(0, to[op & 1][m]); else status(0);
++            return;
++        }
++        case 0x0A: str(r(n), AT_MACH); return;
++        case 0x1A: str(r(n), AT_MACL); return;
++        case 0x2A: str(r(n), AT_PR); return;
++        case 0x1E: str(r(n), AT_GBR); return;
++        case 0x2E: str(r(n), AT_VBR); return;
++        case 0x0E: status(r(n)); return;
++        case 0x1B: /* tas.b */
++            mov(0, r(n)); get(1); ubfm(1, 0, 0, 7); cmpi(1, 0); setT(EQ);
++            put(0x32190000 | 1 << 5 | 1); mov(0, HOST[n]); set(1);
++            return;
++        }
++        return;
++    case 0x5: addi(0, r(m), (op & 15) * 4); get(4); got(n, 4); return;
++    case 0x6: {
++        int y = r(m);
++        switch (op & 15) {
++        case 0x0: case 0x1: case 0x2: mov(0, y); get(1 << (op & 15)); got(n, 1 << (op & 15)); return;
++        case 0x4: case 0x5: case 0x6: {
++            const int size = 1 << ((op & 15) - 4);
++            mov(0, y);
++            if (n != m) addi(w(m), y, size);
++            get(size); got(n, size);
++            return;
++        }
++        case 0x3: mov(w(n), y); return;
++        case 0x7: rrr(0x2A200000, w(n), ZR, y); return;
++        case 0x8: put(0x5AC00400 | y << 5 | 0); lsr(1, y, 16); bfi(0, 1, 16, 16); mov(w(n), 0); return;
++        case 0x9: ror(w(n), y, 16); return;
++        case 0xA: bit(10, SR, 0); cmp(ZR, 10); rrr(0x7A000000, w(n), ZR, y); setT(CC); return; /* negc */
++        case 0xB: sub(w(n), ZR, y); return;
++        case 0xC: ubfm(w(n), y, 0, 7); return;
++        case 0xD: ubfm(w(n), y, 0, 15); return;
++        case 0xE: sbfm(w(n), y, 0, 7); return;
++        case 0xF: sbfm(w(n), y, 0, 15); return;
++        }
++        return;
++    }
++    case 0x7: { int x = rw(n); if (imm8(op)) addi(x, x, imm8(op)); return; }
++    case 0x8:
++        switch (n) {
++        case 0x0: { int c = r(m), v = r(0); addi(0, c, op & 15); mov(1, v); set(1); return; }
++        case 0x1: { int c = r(m), v = r(0); addi(0, c, (op & 15) * 2); mov(1, v); set(2); return; }
++        case 0x4: addi(0, r(m), op & 15); get(1); got(0, 1); return;
++        case 0x5: addi(0, r(m), (op & 15) * 2); get(2); got(0, 2); return;
++        case 0x8: cmpi(r(0), imm8(op)); setT(EQ); return;
++        }
++        return;
++    case 0x9: literal(n, b, (op & 0xFF) * 2, 2); return;
++    case 0xD: literal(n, b, (op & 0xFF) * 4, 4); return;
++    case 0xC: {
++        const u32 i = op & 0xFF;
++        switch (n) {
++        case 0x0: case 0x1: case 0x2: { int v = r(0); ldr(0, AT_GBR); addi(0, 0, i << n); mov(1, v); set(1 << n); return; }
++        case 0x4: case 0x5: case 0x6: ldr(0, AT_GBR); addi(0, 0, i << (n - 4)); get(1 << (n - 4)); got(0, 1 << (n - 4)); return;
++        case 0x7:
++            if (b.moving) { addi(0, PC, 2); put(0x121E7400); addi(w(0), 0, i * 4); }
++            else constant(w(0), ((b.pc + 4) & ~3u) + i * 4);
++            return;
++        case 0x8: constant(10, i); tst(r(0), 10); setT(EQ); return;
++        case 0x9: { int x = rw(0); constant(10, i); rrr(0x0A000000, x, x, 10); return; }
++        case 0xA: { int x = rw(0); constant(10, i); rrr(0x4A000000, x, x, 10); return; }
++        case 0xB: { int x = rw(0); constant(10, i); rrr(0x2A000000, x, x, 10); return; }
++        case 0xC: case 0xD: case 0xE: case 0xF: {
++            int x = r(0);
++            ldr(0, AT_GBR); add(0, 0, x); get(1);
++            constant(10, i);
++            if (n == 12) { tst(0, 10); setT(EQ); return; }
++            rrr(n == 13 ? 0x0A000000 : n == 14 ? 0x4A000000 : 0x2A000000, 1, 0, 10);
++            ldr(0, AT_GBR); add(0, 0, x); set(1);
++            return;
++        }
++        }
++        return;
++    }
++    case 0xE: constant(w(n), (u32)imm8(op)); return;
++    }
++}
++
++/* The branch at i when it is taken */
++void Compiler::taken(int i, u32 pc) {
++    const u16 op = ops[i];
++    const u32 to = target(op, pc);
++    s.cycles += cycles[op];
++    if (has_slot(op)) go(ops[i + 1], Base{false, to - 2});
++    if (idle[i]) { leave(to, false, true); return; }
++    if (to >= first && to <= pc && loop[(to - first) / 2]) back((to - first) / 2);
++    else leave(to, false);
++}
++
++/* What the block holds, and its loops */
++int Compiler::scan(u32 pc) {
++    int i = 0;
++    memset(loop, 0, sizeof loop);
++    memset(idle, 0, sizeof idle);
++    bool slot[MOST + 1] = {false};
++    while (i < MOST - 2) {
++        const u16 op = ops[i] = MappedMemoryReadWord(pc + i * 2, NULL);
++        if (!cycles[op]) break;
++        if (has_slot(op)) {
++            ops[i + 1] = MappedMemoryReadWord(pc + i * 2 + 2, NULL);
++            if (!cycles[ops[i + 1]] || branches(ops[i + 1])) break;
++        }
++        if (conditional(op) || op >> 12 == 0xA) {
++            const u32 at_ = pc + i * 2, to = target(op, at_);
++            const int from = (int)(to - pc) / 2;
++            if (to >= pc && to <= at_ && !slot[from]) {
++                const int end = i + has_slot(op);
++                u32 regs = 1u << 31, set = 0, before = 0;
++                bool wait = true;
++                for (int j = from; j <= end; j++) {
++                    u32 rd, wr;
++                    regs |= touches(ops[j]);
++                    wait = wait && waits(ops[j], &rd, &wr);
++                    if (!wait) continue;
++                    before |= rd & ~set;
++                    set |= wr;
++                }
++                if (wait && !(before & set)) idle[i] = true;
++                else loop[from] |= regs;
++            }
++        }
++        i++;
++        if (ends(op)) {
++            if (has_slot(op)) slot[i++] = true;
++            break;
++        }
++    }
++    return i;
++}
++
++unsigned Compiler::compile(u32 pc, u32 *last) {
++    first = pc;
++    laters = 0;
++    s = State{0, 0, 0};
++    count = scan(pc);
++    if (!count) return 0;
++    *last = pc + (count - 1) * 2;
++    bool open = true;
++    int i = 0;
++    for (; i < count; i++) {
++        const u32 at_ = pc + i * 2;
++        const u16 op = ops[i];
++        if (loop[i]) { /* a loop starts: its registers come in once and stay */
++            clock();
++            load(loop[i]);
++            s.dirty |= loop[i] & 0xFFFF;
++            at[i] = s;
++            label[i] = here();
++        }
++        if (conditional(op)) {
++            const u32 to = target(op, at_);
++            const bool on = !(op & 0x0200);
++            const State before = s;
++            if (to >= pc && to <= at_ && loop[(to - pc) / 2] && !idle[i]) { /* most often taken: in line */
++                const u32 not_ = test(!on);
++                taken(i, at_);
++                aim(not_);
++                s = before;
++            } else {
++                later[laters++] = Later{test(on), before, i, at_};
++            }
++            s.cycles += has_slot(op) ? 1 : cycles[op];
++            continue;
++        }
++        if (!ends(op)) {
++            go(op, Base{false, at_});
++            s.cycles += cycles[op];
++            continue;
++        }
++        open = false;
++        const u16 k = op & 0xF0FF;
++        const Base moving = {true, 0};
++        if (op == 0x001B) { /* sleep: here until an interrupt */
++            leave(at_, false, true);
++        } else if (k == 0x400E || k == 0x4007) {
++            go(op, Base{false, at_});
++            s.cycles += cycles[op];
++            leave(at_ + 2, true);
++        } else if ((op & 0xFF00) == 0xC300) {
++            int x = rw(15);
++            addi(0, x, -4); mov(1, SR); set(4);
++            addi(x, x, -8); mov(0, x); constant(1, at_ + 2); set(4);
++            ldr(0, AT_VBR); addi(0, 0, (op & 0xFF) * 4); get(4); mov(PC, 0);
++            s.cycles += cycles[op];
++            leave_moving(false);
++        } else if (op >> 12 == 0xA) {
++            taken(i, at_);
++        } else if (op >> 12 == 0xB) {
++            constant(10, at_ + 4); str(10, AT_PR);
++            taken(i, at_);
++        } else {
++            if (op == 0x000B) ldr(PC, AT_PR);
++            else if (op == 0x002B) {
++                mov(0, r(15)); get(4); mov(PC, 0);
++                addi(0, HOST[15], 4); get(4); status(0);
++                addi(rw(15), HOST[15], 8);
++            } else if (k == 0x0003 || k == 0x0023) {
++                int x = r(N(op));
++                constant(10, at_ + 4); add(PC, x, 10);
++                if (k == 0x0003) str(10, AT_PR);
++            } else {
++                mov(PC, r(N(op)));
++                if (k == 0x400B) { constant(10, at_ + 4); str(10, AT_PR); }
++            }
++            s.cycles += cycles[op];
++            go(ops[i + 1], moving);
++            leave_moving(op == 0x002B);
++        }
++        i++;
++        break;
++    }
++    if (open) leave(pc + count * 2, false);
++    for (i = 0; i < laters; i++) {
++        aim(later[i].at);
++        s = later[i].s;
++        taken(later[i].branch, later[i].pc);
++    }
++    return here();
++}
++} // namespace
++
++unsigned arm64_sh2_compile(u8 *out, const u8 *runs_at, const u8 *stubs, u32 pc, u32 *last, const u8 *cycles) {
++    static Compiler c;
++    c.start = out;
++    c.away = runs_at - out;
++    c.p = (u32 *)out;
++    c.stubs = stubs;
++    c.cycles = cycles;
++    return c.compile(pc, last);
++}
++#endif
+diff --git a/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.h b/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.h
+new file mode 100644
+index 0000000..724b5e9
+--- /dev/null
++++ b/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.h
+@@ -0,0 +1,10 @@
++/* RG DS: an SH-2 to ARM64 compiler. Part of YabaSanshiro, GPL-2.0-or-later. */
++#ifndef ARM64_SH2_H
++#define ARM64_SH2_H
++#include "core.h"
++
++/* The code of a block at pc, to run at `runs_at`: bytes used at `out`, 0 when its first instruction is not one. `last` is the address of the
++ * last instruction it holds, `cycles` what each of the 65536 instructions costs (0: not an instruction). */
++unsigned arm64_sh2_compile(u8 *out, const u8 *runs_at, const u8 *stubs, u32 pc, u32 *last, const u8 *cycles);
++enum { ARM64_SH2_MOST = 48 * 1024 }; /* bytes a block may take */
++#endif
+diff --git a/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.s b/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.s
+new file mode 100644
+index 0000000..9d20106
+--- /dev/null
++++ b/yabause/src/sh2_dynarec_devmiyax/arm64_sh2.s
+@@ -0,0 +1,164 @@
++// RG DS: what arm64_sh2.cpp's code runs on. Copied to the start of the code arena, so a branch always reaches it.
++// Position independent: everything else is found through x19 (tagSH2).
++//
++// x19 tagSH2   w20 PC (only on the way out)   w21 cycles   w25 cycles to stop at   w26 SR
++// x15 entries by PC, x16 marks of compiled code, x17 high RAM
++// w0 w1 w10 w11 scratch; every other register may hold one of the SH-2's
++
++.text
++.align 4
++.global sh2_arena_stubs
++sh2_arena_stubs:
++
++// void enter(tagSH2 *, code)
++.global sh2_enter
++sh2_enter:
++  stp x29, x30, [sp, #-96]!
++  mov x29, sp
++  stp x19, x20, [sp, #16]
++  stp x21, x22, [sp, #32]
++  stp x23, x24, [sp, #48]
++  stp x25, x26, [sp, #64]
++  stp x27, x28, [sp, #80]
++  mov x19, x0
++  ldr w20, [x19, #88]
++  ldr w21, [x19, #92]
++  ldr w25, [x19, #160]
++  ldr w26, [x19, #64]
++  ldp x17, x16, [x19, #176]
++  ldr x15, [x19, #192]
++  br x1
++
++.align 4
++.global sh2_leave
++sh2_leave:
++  str w20, [x19, #88]
++  str w21, [x19, #92]
++  str w26, [x19, #64]
++  ldp x19, x20, [sp, #16]
++  ldp x21, x22, [sp, #32]
++  ldp x23, x24, [sp, #48]
++  ldp x25, x26, [sp, #64]
++  ldp x27, x28, [sp, #80]
++  ldp x29, x30, [sp], #96
++  ret
++
++// The C++ function in x11, for everything that is not plain RAM. Its cycles count at once, and an interrupt it raised
++// stops the code at the next block.
++.align 4
++sh2_slow:
++  stp x2, x3, [sp, #-128]!
++  stp x4, x5, [sp, #16]
++  stp x6, x7, [sp, #32]
++  stp x8, x9, [sp, #48]
++  stp x12, x13, [sp, #64]
++  stp x14, x15, [sp, #80]
++  stp x16, x17, [sp, #96]
++  str x30, [sp, #112]
++  blr x11
++  ldr x30, [sp, #112]
++  ldr w10, [x19, #168]
++  ldr w11, [x19, #96]
++  str wzr, [x19, #168]
++  add w21, w21, w10
++  and w10, w26, #0xF0
++  cmp w10, w11
++  csel w25, wzr, w25, lo
++  ldp x16, x17, [sp, #96]
++  ldp x14, x15, [sp, #80]
++  ldp x12, x13, [sp, #64]
++  ldp x8, x9, [sp, #48]
++  ldp x6, x7, [sp, #32]
++  ldp x4, x5, [sp, #16]
++  ldp x2, x3, [sp], #128
++  ret
++
++.macro REST slot
++2:
++  ldr x11, [x19, #(216+8*\slot)]
++  b sh2_slow
++.endm
++.macro GET name, slot, high, low, swap, turn
++.align 4
++.global \name
++\name:
++  lsr w10, w0, #20
++  cmp w10, #0x60
++  b.ne 1f
++  and w10, w0, #0xFFFFF
++  .if \swap
++  eor w10, w10, #1
++  .endif
++  \high
++  .if \turn
++  ror w0, w0, #16
++  .endif
++  ret
++1:
++  cmp w10, #2
++  b.ne 2f
++  ldr x11, [x19, #200]
++  and w10, w0, #0xFFFFF
++  .if \swap
++  eor w10, w10, #1
++  .endif
++  \low
++  .if \turn
++  ror w0, w0, #16
++  .endif
++  ret
++  REST \slot
++.endm
++.macro SET name, slot, high, low, swap, turn
++.align 4
++.global \name
++\name:
++  lsr w10, w0, #20
++  cmp w10, #0x60
++  b.ne 1f
++  ubfx w10, w0, #5, #15
++  ldrb w10, [x16, x10]        // code in these 32 bytes: C++ throws it away
++  cbnz w10, 2f
++  and w10, w0, #0xFFFFF
++  .if \swap
++  eor w10, w10, #1
++  .endif
++  .if \turn
++  ror w1, w1, #16
++  .endif
++  \high
++  ret
++1:
++  cmp w10, #2
++  b.ne 2f
++  ldr x11, [x19, #208]        // blocks in low RAM, by PC
++  ubfx w10, w0, #1, #19
++  str xzr, [x11, x10, lsl #3]
++  .if \turn
++  add w10, w10, #1
++  str xzr, [x11, x10, lsl #3]
++  .endif
++  ldr x11, [x19, #200]
++  and w10, w0, #0xFFFFF
++  .if \swap
++  eor w10, w10, #1
++  .endif
++  .if \turn
++  ror w1, w1, #16
++  .endif
++  \low
++  ret
++  REST \slot
++.endm
++
++GET sh2_get_byte, 0, "ldrb w0, [x17, x10]", "ldrb w0, [x11, x10]", 1, 0
++GET sh2_get_word, 1, "ldrh w0, [x17, x10]", "ldrh w0, [x11, x10]", 0, 0
++GET sh2_get_long, 2, "ldr w0, [x17, x10]", "ldr w0, [x11, x10]", 0, 1
++SET sh2_set_byte, 3, "strb w1, [x17, x10]", "strb w1, [x11, x10]", 1, 0
++SET sh2_set_word, 4, "strh w1, [x17, x10]", "strh w1, [x11, x10]", 0, 0
++SET sh2_set_long, 5, "str w1, [x17, x10]", "str w1, [x11, x10]", 0, 1
++
++.align 4
++.global sh2_arena_stubs_end
++sh2_arena_stubs_end:
++.section .note.GNU-stack,"",%progbits

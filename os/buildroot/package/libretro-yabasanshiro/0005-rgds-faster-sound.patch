@@ -1,0 +1,824 @@
+SCSP: a voice at a time, and its effects as native code
+
+- The seven operations of a voice are done in a row, with its write to the sound stack six voices later as it was. Silent
+  voices cost next to nothing, and there is no division for each voice and sample.
+- The effects DSP's program, 128 steps for each of 44100 samples a second, is compiled for ARM64.
+- A DSP program written with longs by the SH-2 was lost; one written in bytes, or that came with a state, was not counted.
+
+The same to the bit as before: bench/saturn/scsp_compare.c.
+
+diff --git a/yabause/src/scsp.c b/yabause/src/scsp.c
+index 5883b40..0b7fca0 100644
+--- a/yabause/src/scsp.c
++++ b/yabause/src/scsp.c
+@@ -487,7 +487,7 @@ void fill_alfo_tables()
+ }
+ 
+ //pg, plfo
+-void op1(struct Slot * slot)
++static INLINE void op1(struct Slot * slot)
+ {
+    u32 oct = slot->regs.oct ^ 8;
+    u32 fns = slot->regs.fns ^ 0x400;
+@@ -498,7 +498,9 @@ void op1(struct Slot * slot)
+    if (slot->state.attenuation >= 0x3bf)
+       return;
+ 
+-   if (slot->state.lfo_counter % lfo_step_table[slot->regs.lfof] == 0)
++   const u32 lfo_step = lfo_step_table[slot->regs.lfof & 0x1f];
++   /* RG DS: it is less than a step but for once a step, no need to divide for each voice and sample */
++   if ((slot->state.lfo_counter == 0 || slot->state.lfo_counter >= lfo_step) && slot->state.lfo_counter % lfo_step == 0)
+    {
+       slot->state.lfo_counter = 0;
+       slot->state.lfo_pos++;
+@@ -522,14 +524,14 @@ void op1(struct Slot * slot)
+    slot->state.waveform_phase_value += (phase_increment + plfo_shifted);
+ }
+ 
+-int get_slot(struct Slot * slot, int mdsl)
++static INLINE int get_slot(struct Slot * slot, int mdsl)
+ {
+    return (mdsl + slot->state.num) & 0x1f;
+ }
+ 
+ //address pointer calculation
+ //modulation data read
+-void op2(struct Slot * slot, struct Scsp * s)
++static INLINE void op2(struct Slot * slot, struct Scsp * s)
+ {
+    s32 md_out = 0;
+    s32 sample_delta = slot->state.waveform_phase_value >> 18;
+@@ -625,7 +627,7 @@ void op2(struct Slot * slot, struct Scsp * s)
+ 
+ 
+ //waveform dram read
+-void op3(struct Slot * slot)
++static INLINE void op3(struct Slot * slot)
+ {
+    u32 addr = (slot->state.address_pointer) & 0x7FFFF;
+ 
+@@ -640,13 +642,13 @@ void op3(struct Slot * slot)
+    slot->state.output = slot->state.wave;
+ }
+ 
+-void change_envelope_state(struct Slot * slot, enum EnvelopeStates new_state)
++static INLINE void change_envelope_state(struct Slot * slot, enum EnvelopeStates new_state)
+ {
+    slot->state.envelope = new_state;
+    slot->state.step_count = 0;
+ }
+ 
+-int need_envelope_step(int effective_rate, u32 sample_counter, struct Slot* slot)
++static INLINE int need_envelope_step(int effective_rate, u32 sample_counter, struct Slot* slot)
+ {
+    if (sample_counter == 0)
+       return 0;
+@@ -673,7 +675,7 @@ int need_envelope_step(int effective_rate, u32 sample_counter, struct Slot* slot
+ 
+       int value = envelope_table[pos][slot->state.step_count];
+ 
+-      if (sample_counter % value == 0)
++      if (((value & (value - 1)) == 0 ? sample_counter & (value - 1) : sample_counter % value) == 0)
+       {
+          result = 1;
+ 
+@@ -689,7 +691,7 @@ int need_envelope_step(int effective_rate, u32 sample_counter, struct Slot* slot
+    return 0;
+ }
+ 
+-s32 get_rate(struct Slot * slot, int rate)
++static INLINE s32 get_rate(struct Slot * slot, int rate)
+ {
+    s32 result = 0;
+ 
+@@ -710,7 +712,7 @@ s32 get_rate(struct Slot * slot, int rate)
+    return result;
+ }
+ 
+-void do_decay(struct Slot * slot, int rate_in)
++static INLINE void do_decay(struct Slot * slot, int rate_in)
+ {
+    int rate = get_rate(slot, rate_in);
+    int sample_mod_4 = slot->state.envelope_steps_taken & 3;
+@@ -730,7 +732,7 @@ void do_decay(struct Slot * slot, int rate_in)
+ 
+ //interpolation
+ //eg
+-void op4(struct Slot * slot)
++static INLINE void op4(struct Slot * slot)
+ {
+    int sample_mod_4 = slot->state.envelope_steps_taken & 3;
+ 
+@@ -770,7 +772,7 @@ void op4(struct Slot * slot)
+       do_decay(slot, slot->regs.rr);
+ }
+ 
+-s16 apply_volume(u16 tl, u16 slot_att, const s16 s)
++static INLINE s16 apply_volume(u16 tl, u16 slot_att, const s16 s)
+ {
+    s32 sample_att = 0;
+    s32 v = 0;
+@@ -786,7 +788,7 @@ s16 apply_volume(u16 tl, u16 slot_att, const s16 s)
+ }
+ 
+ //level 1
+-void op5(struct Slot * slot)
++static INLINE void op5(struct Slot * slot)
+ {
+    if (slot->state.attenuation >= 0x3bf)
+    {
+@@ -1438,7 +1440,7 @@ void get_panning(int pan, int * pan_val_l, int * pan_val_r)
+    }
+ }
+ 
+-int get_sdl_shift(int sdl)
++static INLINE int get_sdl_shift(int sdl)
+ {
+    if (sdl == 0)
+       return 16;//-infinity
+@@ -1447,6 +1449,22 @@ int get_sdl_shift(int sdl)
+ 
+ 
+ 
++/* operations first to last, 1 to 5, of one voice */
++static INLINE void scsp_voice(struct Slot * slot, struct Scsp * s, const int first, const int last)
++{
++   if (slot->state.attenuation >= 0x3bf) /* silent: they all leave it at that, and a voice only starts between samples */
++   {
++      if (last == 5)
++         slot->state.output = 0;
++      return;
++   }
++   if (first <= 1) op1(slot);
++   if (first <= 2 && last >= 2) op2(slot, s);
++   if (first <= 3 && last >= 3) op3(slot);
++   if (first <= 4 && last >= 4) op4(slot);
++   if (last >= 5) op5(slot);
++}
++
+ void generate_sample(struct Scsp * s, int rbp, int rbl, s16 * out_l, s16* out_r, int mvol, s16 cd_in_l, s16 cd_in_r)
+ {
+    int step_num = 0;
+@@ -1455,44 +1473,47 @@ void generate_sample(struct Scsp * s, int rbp, int rbl, s16 * out_l, s16* out_r,
+    s32 outl32 = 0;
+    s32 outr32 = 0;
+ 
+-   //run 32 steps to generate 1 full sample (512 clock cycles at 22579200hz)
+-   //7 operations happen simultaneously on different channels due to pipelining
++   /* RG DS: the chip has seven operations at once, each on the voice before the last one's: at step n voice n has its
++    * first and voice n - 6 its last, the write to the sound stack. All that a voice sees of another is that stack, so
++    * each can have its operations in a row, with that write, and the mix, six steps later as it was. The last voices
++    * are only so far when the sample ends, and go on in the next one. */
++   op2(&s->slots[31], s);
++   scsp_voice(&s->slots[31], s, 3, 5);
++   scsp_voice(&s->slots[30], s, 3, 5);
++   scsp_voice(&s->slots[29], s, 4, 5);
++   scsp_voice(&s->slots[28], s, 5, 5);
++
+    for (step_num = 0; step_num < 32; step_num++)
+    {
+-      int last_step = (step_num - 6) & 0x1f;
+-      int debug_muted = 0;
+-
+-      op1(&s->slots[step_num]);//phase, pitch lfo
+-      op2(&s->slots[(step_num - 1) & 0x1f],s);//address pointer, modulation data read
+-      op3(&s->slots[(step_num - 2) & 0x1f]);//waveform dram read
+-      op4(&s->slots[(step_num - 3) & 0x1f]);//interpolation, eg, amplitude lfo
+-      op5(&s->slots[(step_num - 4) & 0x1f]);//level calc 1
+-      op6(&s->slots[(step_num - 5) & 0x1f]);//level calc 2
+-      op7(&s->slots[(step_num - 6) & 0x1f],s);//sound stack write
+-
+-      if (s->debug_mode)
+-      {
+-         if (scsp_debug_instrument_check_is_muted(s->slots[last_step].regs.sa))
+-            debug_muted = 1;
+-      }
+-
+-      if (!debug_muted)
+-      {
+-         int disdl = get_sdl_shift(s->slots[last_step].regs.disdl);
+-
+-         s16 disdl_applied = (s->slots[last_step].state.output >> disdl);
++      struct Slot * const last = &s->slots[(step_num - 6) & 0x1f];
+ 
+-         s16 mixs_input = s->slots[last_step].state.output >> 
+-            get_sdl_shift(s->slots[last_step].regs.imxl);
++      /* what voice step_num reads from the stack has the writes of up to here */
++      op7(last, s);
+ 
++      if (last->state.output != 0 && !(s->debug_mode && scsp_debug_instrument_check_is_muted(last->regs.sa)))
++      {
++         const s16 output = last->state.output;
++         const s16 disdl_applied = output >> get_sdl_shift(last->regs.disdl);
++         const s16 mixs_input = output >> get_sdl_shift(last->regs.imxl);
+          int pan_val_l = 0, pan_val_r = 0;
+ 
+-         get_panning(s->slots[last_step].regs.dipan, &pan_val_l, &pan_val_r);
++         get_panning(last->regs.dipan, &pan_val_l, &pan_val_r);
+ 
+-         outl32 = outl32 + ((disdl_applied >> pan_val_l) >> 1);
+-         outr32 = outr32 + ((disdl_applied >> pan_val_r) >> 1);
+-         scsp_dsp.mixs[s->slots[last_step].regs.isel] += mixs_input << 4;
++         outl32 += (disdl_applied >> pan_val_l) >> 1;
++         outr32 += (disdl_applied >> pan_val_r) >> 1;
++         scsp_dsp.mixs[last->regs.isel] += mixs_input << 4;
+       }
++
++      if (step_num < 28)
++         scsp_voice(&s->slots[step_num], s, 1, 5);
++      else if (step_num == 28)
++         scsp_voice(&s->slots[28], s, 1, 4);
++      else if (step_num == 29)
++         scsp_voice(&s->slots[29], s, 1, 3);
++      else if (step_num == 30)
++         scsp_voice(&s->slots[30], s, 1, 2);
++      else
++         scsp_voice(&s->slots[31], s, 1, 1);
+    }
+ 
+    scsp_dsp.rbp = rbp;
+@@ -1510,10 +1531,10 @@ void generate_sample(struct Scsp * s, int rbp, int rbl, s16 * out_l, s16* out_r,
+ 	   }
+ 	   scsp_dsp.last_step = i + 1;
+ 	   scsp_dsp.updated = 0;
++	   ScspDspChanged();
+    }
+ 
+-   for (i = 0; i < scsp_dsp.last_step; i++)
+-      ScspDspExec(&scsp_dsp, i, SoundRam);
++   ScspDspRun(&scsp_dsp, scsp_dsp.last_step, SoundRam);
+ 
+    if (!scsp_dsp.mdec_ct){
+      scsp_dsp.mdec_ct = (0x2000 << rbl);
+@@ -4186,6 +4207,7 @@ scsp_w_b (u32 a, u8 d)
+     u32 address = (a - 0x800) / 8;
+     u64 current_val = scsp_dsp.mpro[address];
+ 
++    scsp_dsp.updated = 1; /* RG DS */
+     switch (a & 0xf)
+     {
+     case 0:
+@@ -4360,6 +4382,10 @@ scsp_w_d (u32 a, u32 d)
+         }
+     }
+   else if (a < 0x700)  {
++  }else if (a < 0xC00) { /* RG DS: the DSP's program and numbers were lost when they came in longs */
++    scsp_w_w (a + 0, d >> 16);
++    scsp_w_w (a + 2, d & 0xFFFF);
++    return;
+   }else if (a >= 0xEC0 && a <= 0xEDF){
+     scsp_dsp.efreg[ (a>>1) & 0x1F] = d;
+   }else if (a < 0xee4)
+@@ -6656,6 +6682,7 @@ SoundLoadState (FILE *fp, int version, int size)
+     yread(&check, (void *)&scsp_dsp.write_data, sizeof(u16), 1, fp);
+     yread(&check, (void *)&scsp_dsp.updated, sizeof(int), 1, fp);
+     yread(&check, (void *)&scsp_dsp.last_step, sizeof(int), 1, fp);
++    scsp_dsp.updated = 1; /* RG DS */
+ 
+     yread(&check, (void *)&ScspInternalVars->scsptiming1, sizeof(u32), 1, fp);
+     yread(&check, (void *)&ScspInternalVars->scsptiming2, sizeof(u32), 1, fp);
+diff --git a/yabause/src/scspdsp.c b/yabause/src/scspdsp.c
+index 9da943f..27b9d6d 100644
+--- a/yabause/src/scspdsp.c
++++ b/yabause/src/scspdsp.c
+@@ -151,141 +151,424 @@ static u16 INLINE int_to_float(u32 i_val)
+ }
+ 
+ 
+-void ScspDspExec(ScspDsp* dsp, int addr, u8 * sound_ram)
++#if defined(__aarch64__) && defined(__linux__)
++/* RG DS: the DSP's program as code of our own. It has no jumps and changes a few times in a game, and is run 44100 times a
++ * second: taking its steps apart each time cost more than all 32 voices. Checked against the loop below, which is also
++ * what runs while a program is being written (bench/saturn/scsp_compare.c in the RG DS OS sources). */
++#include <stddef.h>
++#include <sys/mman.h>
++
++#define DSP_CODE_WORDS (128 * 80 + 64) /* a step with all there is has 69 */
++#define DSP_QUIET 64 /* samples without a change before it is worth it */
++
++enum { /* w0 to w17, and w19 to w22, which are kept for the caller */
++  DSP = 0, RAM, MDEC, INPUTS, XREG, YREG, FRC, ADRS, TEMP, SHIFTED, READVAL, WRITEVAL, IOADDR, TEMPS, SHIFTER, RINGMASK, RINGBASE,
++  HIGH, PRODUCT = 19, S0, S1, LOW, ZR = 31
++};
++enum { EQ = 0, NE = 1, GT = 12, LT = 11 };
++
++static u32 * dsp_code, * dsp_out;
++static int dsp_ready, dsp_quiet, dsp_steps, dsp_entry_read, dsp_entry_write;
++
++static INLINE void E(u32 op) { *dsp_out++ = op; }
++static INLINE void rrr(u32 op, int d, int n, int m) { E(op | m << 16 | n << 5 | d); }
++#define MOV(d, m) rrr(0x2A000000, d, ZR, m)
++#define ADD(d, n, m) rrr(0x0B000000, d, n, m)
++#define SUB(d, n, m) rrr(0x4B000000, d, n, m)
++#define ANDR(d, n, m) rrr(0x0A000000, d, n, m)
++#define EOR(d, n, m) rrr(0x4A000000, d, n, m)
++#define ORRLSL(d, n, m, s) rrr(0x2A000000 | (s) << 10, d, n, m)
++#define ADDI(d, n, i) E(0x11000000 | (i) << 10 | (n) << 5 | (d))
++#define SUBI(d, n, i) E(0x51000000 | (i) << 10 | (n) << 5 | (d))
++#define CMP(n, m) rrr(0x6B000000, ZR, n, m)
++#define CMPI(n, i) E(0x71000000 | (i) << 10 | (n) << 5 | ZR)
++#define CSEL(d, n, m, cond) rrr(0x1A800000 | (cond) << 12, d, n, m)
++#define MOVI(d, i) E(0x52800000 | (u32)(i) << 5 | (d))
++#define LOWBITS(d, n, bits) E(0x12000000 | ((bits) - 1) << 10 | (n) << 5 | (d)) /* and with that many ones */
++#define FIELD(op, d, n, immr, imms) E((op) | (immr) << 16 | (imms) << 10 | (n) << 5 | (d))
++#define SBFX(d, n, lsb, w) FIELD(0x13000000, d, n, lsb, (lsb) + (w) - 1)
++#define UBFX(d, n, lsb, w) FIELD(0x53000000, d, n, lsb, (lsb) + (w) - 1)
++#define SBFIZ(d, n, lsb, w) FIELD(0x13000000, d, n, (32 - (lsb)) & 31, (w) - 1)
++#define BFI(d, n, lsb, w) FIELD(0x33000000, d, n, (32 - (lsb)) & 31, (w) - 1)
++#define LSL(d, n, s) FIELD(0x53000000, d, n, (32 - (s)) & 31, 31 - (s))
++#define LSR(d, n, s) FIELD(0x53000000, d, n, s, 31)
++#define LDR(d, n, at) E(0xB9400000 | (u32)((at) / 4) << 10 | (n) << 5 | (d))
++#define STR(d, n, at) E(0xB9000000 | (u32)((at) / 4) << 10 | (n) << 5 | (d))
++#define LDRH(d, n, at) E(0x79400000 | (u32)((at) / 2) << 10 | (n) << 5 | (d))
++#define LDRSH(d, n, at) E(0x79C00000 | (u32)((at) / 2) << 10 | (n) << 5 | (d))
++#define STRH(d, n, at) E(0x79000000 | (u32)((at) / 2) << 10 | (n) << 5 | (d))
++#define AT(field) (offsetof(ScspDsp, field))
++
++/* what a step does with the bus of inputs: 1 puts something on it, 0 leaves what was there */
++static int dsp_loads_inputs(union ScspDspInstruction i) { return !((i.part.ira & 0x30) == 0x30 && (i.part.ira & 0xE)); }
++static int dsp_uses_inputs(union ScspDspInstruction i)
+ {
+-  u16* sound_ram_16 = (u16*)sound_ram;
+-  u64 mul_temp = 0;
+-  int nofl = 0;
+-  u32 x_temp = 0;
+-  s32 y_extended = 0;
+-  union ScspDspInstruction inst;
+-  u32 address = 0;
+-  s32 shift_temp = 0;
+-
+-  inst.all = scsp_dsp.mpro[addr];
+-
+-  const unsigned TEMPWriteAddr = (inst.part.twa + dsp->mdec_ct) & 0x7F;
+-  const unsigned TEMPReadAddr = (inst.part.tra + dsp->mdec_ct) & 0x7F;
+-
+-  if (inst.part.ira & 0x20) {
+-    if (inst.part.ira & 0x10) {
+-      if (!(inst.part.ira & 0xE))
+-        dsp->inputs = dsp->exts[inst.part.ira & 0x1] << 8;
+-    }else{
+-      dsp->inputs = dsp->mixs[inst.part.ira & 0xF] << 4;
+-    }
+-  }else{
+-    dsp->inputs = dsp->mems[inst.part.ira & 0x1F];
+-  }
+-
+-  const int INPUTS = sign_x_to_s32(24, dsp->inputs);
+-  const int TEMP = sign_x_to_s32(24, dsp->temp[TEMPReadAddr]);
+-  const int X_SEL_Inputs[2] = { TEMP, INPUTS };
+-  const u16 Y_SEL_Inputs[4] = { 
+-    dsp->frc_reg, dsp->coef[inst.part.coef],
+-    (u16)((dsp->y_reg >> 11) & 0x1FFF), 
+-    (u16)((dsp->y_reg >> 4) & 0x0FFF) 
+-  };
+-  const u32 SGA_Inputs[2] = { (u32)TEMP, dsp->shift_reg }; // ToDO:?
+-
+-  if (inst.part.yrl) {
+-    dsp->y_reg = INPUTS & 0xFFFFFF;
+-  }
++  return i.part.xsel || i.part.yrl || (i.part.adrl && !(i.part.shift0 & i.part.shift1));
++}
+ 
+-  int ShifterOutput;
++/* the code for all steps, with a read or write from before waiting or not; what waits at the end goes there too */
++static void dsp_emit(const ScspDsp * dsp, int steps, int * waits_read, int * waits_write)
++{
++  static const u16 state32[] = { INPUTS, AT(inputs), YREG, AT(y_reg), SHIFTED, AT(shift_reg), READVAL, AT(read_value),
++    WRITEVAL, AT(write_value), IOADDR, AT(io_addr) };
++  int read_pending = *waits_read, write_pending = *waits_write;
++
++  dsp_out = dsp_code;
++  E(0xA9BE53F3); /* stp x19, x20, [sp, #-32]! */
++  E(0xA9015BF5); /* stp x21, x22, [sp, #16] */
++  for (int i = 0; i < 12; i += 2) LDR(state32[i], DSP, state32[i + 1]);
++  LDRH(FRC, DSP, AT(frc_reg));
++  LDRH(ADRS, DSP, AT(adrs_reg));
++  LDR(MDEC, DSP, AT(mdec_ct));
++  LDR(S0, DSP, AT(rbl));
++  MOVI(RINGMASK, 0x2000);
++  rrr(0x1AC02000, RINGMASK, RINGMASK, S0); /* lsl */
++  SUBI(RINGMASK, RINGMASK, 1);
++  LDR(RINGBASE, DSP, AT(rbp));
++  LSL(RINGBASE, RINGBASE, 12);
++  MOVI(HIGH, 0xFFFF);
++  E(0x72A00000 | 0x7F << 5 | HIGH);        /* movk: 0x7FFFFF */
++  E(0x2A2003E0 | HIGH << 16 | LOW);        /* mvn: -0x800000 */
++  E(0x91000000 | (u32)AT(temp) << 10 | DSP << 5 | TEMPS);
++
++  for (int step = 0; step < steps; step++)
++  {
++    union ScspDspInstruction inst;
++    inst.all = dsp->mpro[step];
++    const int both = inst.part.shift0 & inst.part.shift1;
++    int wanted = 1;
+ 
+-  ShifterOutput = (u32)sign_x_to_s32(26, dsp->shift_reg) << (inst.part.shift0 ^ inst.part.shift1);
++    if (dsp_loads_inputs(inst))
++    {
++      for (int next = step; next < steps; next++) /* to the next that is put there */
++      {
++        union ScspDspInstruction then;
++        then.all = dsp->mpro[next];
++        if (next > step && dsp_loads_inputs(then)) { wanted = 0; break; }
++        if (dsp_uses_inputs(then)) break;
++      }
++      if (!wanted) ;
++      else if (!(inst.part.ira & 0x20)) LDR(INPUTS, DSP, AT(mems) + 4 * (inst.part.ira & 0x1F));
++      else if (!(inst.part.ira & 0x10)) { LDR(INPUTS, DSP, AT(mixs) + 4 * (inst.part.ira & 0xF)); LSL(INPUTS, INPUTS, 4); }
++      else { LDRSH(INPUTS, DSP, AT(exts) + 2 * (inst.part.ira & 1)); LSL(INPUTS, INPUTS, 8); }
++    }
+ 
+-  if (!inst.part.shift1)
+-  {
+-    if(ShifterOutput > 0x7FFFFF)
+-      ShifterOutput = 0x7FFFFF;
+-    else if(ShifterOutput < -0x800000)
+-      ShifterOutput = 0x800000;
+-  }
+-  ShifterOutput &= 0xFFFFFF;
++    if (!inst.part.xsel || (!inst.part.bsel && !inst.part.zero))
++    {
++      ADDI(TEMP, MDEC, (u32)inst.part.tra);
++      LOWBITS(TEMP, TEMP, 7);
++      rrr(0xB8605800, TEMP, TEMPS, TEMP); /* ldr, by words */
++      SBFX(TEMP, TEMP, 0, 24);
++    }
++    if (inst.part.xsel) SBFX(XREG, INPUTS, 0, 24);
+ 
+-  if (inst.part.ewt)
+-    dsp->efreg[inst.part.ewa] = (ShifterOutput >> 8);
++    switch (inst.part.ysel)
++    {
++    case 0: SBFX(PRODUCT, FRC, 0, 13); break;
++    case 1: LDRH(PRODUCT, DSP, AT(coef) + 2 * inst.part.coef); SBFX(PRODUCT, PRODUCT, 0, 13); break;
++    case 2: SBFX(PRODUCT, YREG, 11, 13); break;
++    case 3: UBFX(PRODUCT, YREG, 4, 12); break;
++    }
++    rrr(0x9B207C00, PRODUCT, PRODUCT, inst.part.xsel ? XREG : TEMP); /* smull */
++    E(0x9340FC00 | 12 << 16 | PRODUCT << 5 | PRODUCT);                /* asr, 64 bits */
+ 
+-  if (inst.part.twt)
+-    dsp->temp[TEMPWriteAddr] = ShifterOutput;
++    if (inst.part.twt | inst.part.ewt | inst.part.frcl | inst.part.mwt | (inst.part.adrl & both))
++    {
++      SBFIZ(SHIFTER, SHIFTED, inst.part.shift0 ^ inst.part.shift1, 26);
++      if (!inst.part.shift1)
++      {
++        CMP(SHIFTER, HIGH);
++        CSEL(SHIFTER, HIGH, SHIFTER, GT);
++        CMP(SHIFTER, LOW);
++        CSEL(SHIFTER, LOW, SHIFTER, LT);
++      }
++      LOWBITS(SHIFTER, SHIFTER, 24);
++    }
++    if (inst.part.twt)
++    {
++      ADDI(S0, MDEC, (u32)inst.part.twa);
++      LOWBITS(S0, S0, 7);
++      rrr(0xB8205800, SHIFTER, TEMPS, S0); /* str, by words */
++    }
+ 
+-  if (inst.part.frcl)
+-  {
+-    const unsigned F_SEL_Inputs[2] = { (unsigned)(ShifterOutput >> 11), (unsigned)(ShifterOutput & 0xFFF) };
++    /* only 26 bits of it count, and all that use it take no more */
++    if (inst.part.zero) MOV(SHIFTED, PRODUCT);
++    else rrr(inst.part.negb ? 0x4B000000 : 0x0B000000, SHIFTED, PRODUCT, inst.part.bsel ? SHIFTED : TEMP);
+ 
+-    dsp->frc_reg = F_SEL_Inputs[inst.part.shift0 & inst.part.shift1];
+-    //printf("FRCL: 0x%08x\n", DSP.FRC_REG);
+-  }
++    if (inst.part.yrl) LOWBITS(YREG, INPUTS, 24);
++    if (inst.part.ewt) { LSR(S0, SHIFTER, 8); STRH(S0, DSP, AT(efreg) + 2 * inst.part.ewa); }
++    if (inst.part.frcl) { if (both) LOWBITS(FRC, SHIFTER, 12); else LSR(FRC, SHIFTER, 11); }
++    if (inst.part.iwt) STR(READVAL, DSP, AT(mems) + 4 * inst.part.iwa);
+ 
+-  dsp->product = ((s64)sign_x_to_s32(13, Y_SEL_Inputs[inst.part.ysel]) * X_SEL_Inputs[inst.part.xsel]) >> 12;
++    if (read_pending)
++    {
++      rrr(0x78605800, S0, RAM, IOADDR); /* ldrh, by halves */
++      if (read_pending == 2) LSL(READVAL, S0, 8);
++      else
++      {
++        /* float_to_int */
++        UBFX(S1, S0, 11, 4);
++        LSL(READVAL, S0, 16);
++        FIELD(0x12000000, READVAL, READVAL, 1, 0);      /* its sign, bit 31 */
++        BFI(READVAL, S0, 19, 11);
++        SBFX(S0, S0, 15, 1);
++        FIELD(0x12000000, S0, S0, 2, 0);                /* and in bit 30 */
++        FIELD(0x52000000, TEMP, S0, 2, 0);              /* or not of it */
++        CMPI(S1, 11);
++        CSEL(S0, S0, TEMP, GT);
++        ORRLSL(READVAL, READVAL, S0, 0);
++        MOVI(TEMP, 11);
++        CSEL(S1, TEMP, S1, GT);
++        ADDI(S1, S1, 8);
++        rrr(0x1AC02800, READVAL, READVAL, S1);          /* asr */
++      }
++      read_pending = 0;
++    }
++    else if (write_pending)
++    {
++      rrr(0x78205800, WRITEVAL, RAM, IOADDR); /* strh, by halves */
++      write_pending = 0;
++    }
+ 
+-  u32 SGAOutput;
++    if (inst.part.mrd | inst.part.mwt | write_pending)
++    {
++      LDRH(IOADDR, DSP, AT(madrs) + 2 * inst.part.masa);
++      if (inst.part.nxadr) ADDI(IOADDR, IOADDR, 1);
++      if (inst.part.adreb) { SBFX(S0, ADRS, 0, 12); ADD(IOADDR, IOADDR, S0); }
++      if (inst.part.table) LOWBITS(IOADDR, IOADDR, 16);
++      else { ADD(IOADDR, IOADDR, MDEC); ANDR(IOADDR, IOADDR, RINGMASK); }
++      ADD(IOADDR, IOADDR, RINGBASE);
++      LOWBITS(IOADDR, IOADDR, 18);
++      if (inst.part.mrd) read_pending = 1 + inst.part.nofl;
++      if (inst.part.mwt)
++      {
++        write_pending = 1;
++        if (inst.part.nofl) LSR(WRITEVAL, SHIFTER, 8);
++        else
++        {
++          /* int_to_float: without its sign, as far up as it goes, but not more than eleven */
++          SBFX(S1, SHIFTER, 23, 1);
++          EOR(WRITEVAL, SHIFTER, S1);
++          LOWBITS(WRITEVAL, WRITEVAL, 23);
++          E(0x5AC01000 | WRITEVAL << 5 | S0); /* clz */
++          SUBI(S0, S0, 9);
++          MOVI(TEMP, 11);
++          CMPI(S0, 11);
++          CSEL(TEMP, TEMP, S0, GT);
++          rrr(0x1AC02000, WRITEVAL, WRITEVAL, TEMP); /* lsl */
++          UBFX(WRITEVAL, WRITEVAL, 11, 11);
++          MOVI(TEMP, 12);
++          CMPI(S0, 12);
++          CSEL(S0, TEMP, S0, GT);
++          ORRLSL(WRITEVAL, WRITEVAL, S0, 11);
++          MOVI(TEMP, 0x87FF);
++          ANDR(S1, S1, TEMP);
++          EOR(WRITEVAL, WRITEVAL, S1);
++        }
++      }
++    }
+ 
+-  SGAOutput = SGA_Inputs[inst.part.bsel];
++    if (inst.part.adrl)
++    {
++      if (both) LSR(ADRS, SHIFTER, 12);
++      else { SBFX(ADRS, INPUTS, 16, 8); LOWBITS(ADRS, ADRS, 12); }
++    }
++  }
+ 
+-  if (inst.part.negb)
+-    SGAOutput = -SGAOutput;
++  LOWBITS(SHIFTED, SHIFTED, 26);
++  for (int i = 0; i < 12; i += 2) STR(state32[i], DSP, state32[i + 1]);
++  STRH(FRC, DSP, AT(frc_reg));
++  STRH(ADRS, DSP, AT(adrs_reg));
++  E(0xF9000000 | (u32)(AT(product) / 8) << 10 | DSP << 5 | PRODUCT);
++  MOVI(S0, read_pending);
++  STR(S0, DSP, AT(read_pending));
++  MOVI(S0, write_pending);
++  STR(S0, DSP, AT(write_pending));
++  E(0xA9415BF5); /* ldp x21, x22, [sp, #16] */
++  E(0xA8C253F3); /* ldp x19, x20, [sp], #32 */
++  E(0xD65F03C0); /* ret */
++  *waits_read = read_pending;
++  *waits_write = write_pending;
++}
+ 
+-  if (inst.part.zero)
+-    SGAOutput = 0;
++static void dsp_compile(const ScspDsp * dsp, int steps)
++{
++  int read = 0, write = 0;
+ 
+-  dsp->shift_reg = (dsp->product + SGAOutput) & 0x3FFFFFF;
+-  //
+-  //
+-  if (inst.part.iwt)
++  if (dsp_code == NULL)
+   {
+-    dsp->mems[inst.part.iwa] = dsp->read_value;
++    void * at = mmap(NULL, DSP_CODE_WORDS * 4, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
++    if (at == MAP_FAILED) return;
++    dsp_code = (u32 *)at;
+   }
++  /* what the last step leaves waiting is there for the first one of the next sample */
++  dsp_emit(dsp, steps, &read, &write);
++  dsp_entry_read = read;
++  dsp_entry_write = write;
++  dsp_emit(dsp, steps, &read, &write);
++  __builtin___clear_cache((char *)dsp_code, (char *)dsp_out);
++  dsp_steps = steps;
++  dsp_ready = 1;
++}
+ 
+-  if (dsp->read_pending)
+-  {
+-    u16 tmp = sound_ram_16[dsp->io_addr];
+-    dsp->read_value = (dsp->read_pending == 2) ? (tmp << 8) : float_to_int(tmp);
+-    dsp->read_pending = 0;
+-  }
+-  else if (dsp->write_pending)
++void ScspDspChanged(void)
++{
++  dsp_ready = 0;
++  dsp_quiet = 0;
++}
++
++static INLINE int dsp_native(ScspDsp * dsp, int steps, u8 * sound_ram)
++{
++  if (!dsp_ready || steps != dsp_steps)
+   {
+-    if (!(dsp->io_addr & 0x40000))
+-      sound_ram_16[dsp->io_addr] = dsp->write_value;
+-    dsp->write_pending = 0;
++    if (steps == 0 || ++dsp_quiet < DSP_QUIET) return 0;
++    dsp_quiet = 0;
++    dsp_compile(dsp, steps);
++    if (!dsp_ready) return 0;
+   }
+-  {
+-    u16 addr;
+-
+-    addr = dsp->madrs[inst.part.masa];
+-    addr += inst.part.nxadr;
++  if (dsp->read_pending != dsp_entry_read || dsp->write_pending != dsp_entry_write) return 0;
++  ((void (*)(ScspDsp *, u8 *))dsp_code)(dsp, sound_ram);
++  return 1;
++}
++#else
++void ScspDspChanged(void) {}
++#define dsp_native(dsp, steps, sound_ram) 0
++#endif
+ 
+-    if (inst.part.adreb)
++/* RG DS: the first steps of the program in one go. What one step leaves for the next stays in registers; it was read and
++ * written for each of 5.6 million steps a second. */
++void ScspDspRun(ScspDsp* dsp, int steps, u8 * sound_ram)
++{
++  if (dsp_native(dsp, steps, sound_ram)) return;
++
++  u16* const sound_ram_16 = (u16*)sound_ram;
++  const u32 mdec_ct = dsp->mdec_ct;
++  const int rbl = dsp->rbl, rbp = dsp->rbp;
++  s32 inputs = dsp->inputs;
++  s32 y_reg = dsp->y_reg;
++  u16 frc_reg = dsp->frc_reg;
++  u16 adrs_reg = dsp->adrs_reg;
++  s64 product = dsp->product;
++  u32 shift_reg = dsp->shift_reg;
++  u32 read_value = dsp->read_value;
++  u32 write_value = dsp->write_value;
++  int read_pending = dsp->read_pending;
++  int write_pending = dsp->write_pending;
++  u32 io_addr = dsp->io_addr;
++
++  for (int step = 0; step < steps; step++)
++  {
++    union ScspDspInstruction inst;
++    inst.all = dsp->mpro[step];
++
++    const unsigned ira = inst.part.ira;
++    if (!(ira & 0x20))
++      inputs = dsp->mems[ira & 0x1F];
++    else if (!(ira & 0x10))
++      inputs = dsp->mixs[ira & 0xF] << 4;
++    else if (!(ira & 0xE))
++      inputs = dsp->exts[ira & 0x1] << 8;
++
++    const int INPUTS = sign_x_to_s32(24, inputs);
++    const int TEMP = sign_x_to_s32(24, dsp->temp[(inst.part.tra + mdec_ct) & 0x7F]);
++
++    /* the multiplier's second number, of y_reg before this step sets it */
++    const unsigned ysel = inst.part.ysel;
++    const u32 y_high = (y_reg >> 11) & 0x1FFF, y_low = (y_reg >> 4) & 0x0FFF;
++    const u32 y_a = ysel & 1 ? dsp->coef[inst.part.coef] : frc_reg;
++    const u32 y_b = ysel & 1 ? y_low : y_high;
++    const int Y = sign_x_to_s32(13, ysel & 2 ? y_b : y_a);
++    const int X = inst.part.xsel ? INPUTS : TEMP;
++
++    int ShifterOutput = (u32)sign_x_to_s32(26, shift_reg) << (inst.part.shift0 ^ inst.part.shift1);
++    if (!inst.part.shift1)
+     {
+-      addr += sign_x_to_s32(12, dsp->adrs_reg);
++      ShifterOutput = ShifterOutput > 0x7FFFFF ? 0x7FFFFF : ShifterOutput;
++      ShifterOutput = ShifterOutput < -0x800000 ? -0x800000 : ShifterOutput;
+     }
++    ShifterOutput &= 0xFFFFFF;
+ 
+-    if (!inst.part.table)
+-    {
+-      addr += dsp->mdec_ct;
+-      addr &= (0x2000 << dsp->rbl) - 1;
+-    }
++    if (inst.part.twt)
++      dsp->temp[(inst.part.twa + mdec_ct) & 0x7F] = ShifterOutput;
++
++    u32 SGAOutput = inst.part.bsel ? shift_reg : (u32)TEMP;
++    SGAOutput = inst.part.negb ? -SGAOutput : SGAOutput;
++    SGAOutput = inst.part.zero ? 0 : SGAOutput;
++
++    product = ((s64)Y * X) >> 12;
++    shift_reg = (product + SGAOutput) & 0x3FFFFFF;
++
++    /* most steps have none of these: yrl, frcl, adrl, ewt, mrd, mwt, iwt */
++    if (!((inst.all & ((u64)0x70C80000 | (u64)1 << 37)) | read_pending | write_pending))
++      continue;
+ 
+-    dsp->io_addr = (addr + (dsp->rbp << 12)) & 0x3FFFF;
++    if (inst.part.yrl)
++      y_reg = INPUTS & 0xFFFFFF;
+ 
+-    if (inst.part.mrd)
++    if (inst.part.ewt)
++      dsp->efreg[inst.part.ewa] = (ShifterOutput >> 8);
++
++    if (inst.part.frcl)
++      frc_reg = inst.part.shift0 & inst.part.shift1 ? ShifterOutput & 0xFFF : ShifterOutput >> 11;
++
++    if (inst.part.iwt)
++      dsp->mems[inst.part.iwa] = read_value;
++
++    if (read_pending)
+     {
+-      dsp->read_pending = 1 + inst.part.nofl;
++      u16 tmp = sound_ram_16[io_addr];
++      read_value = (read_pending == 2) ? (tmp << 8) : float_to_int(tmp);
++      read_pending = 0;
+     }
+-    if (inst.part.mwt)
++    else if (write_pending)
+     {
+-      dsp->write_pending = 1;
+-      dsp->write_value = inst.part.nofl ? (ShifterOutput >> 8) : int_to_float(ShifterOutput);
++      if (!(io_addr & 0x40000))
++        sound_ram_16[io_addr] = write_value;
++      write_pending = 0;
+     }
+-    if (inst.part.adrl)
++
++    /* write_pending: a step that asks for both has its write a step later, at the address of then */
++    if (inst.part.mrd | inst.part.mwt | write_pending)
+     {
+-      const u16 A_SEL_Inputs[2] = { (u16)((INPUTS >> 16) & 0xFFF), (u16)(ShifterOutput >> 12) };
++      u16 addr = dsp->madrs[inst.part.masa];
++      addr += inst.part.nxadr;
++
++      if (inst.part.adreb)
++        addr += sign_x_to_s32(12, adrs_reg);
++
++      if (!inst.part.table)
++      {
++        addr += mdec_ct;
++        addr &= (0x2000 << rbl) - 1;
++      }
++
++      io_addr = (addr + (rbp << 12)) & 0x3FFFF;
+ 
+-      dsp->adrs_reg = A_SEL_Inputs[inst.part.shift0 & inst.part.shift1];
++      if (inst.part.mrd)
++        read_pending = 1 + inst.part.nofl;
++
++      if (inst.part.mwt)
++      {
++        write_pending = 1;
++        write_value = inst.part.nofl ? (ShifterOutput >> 8) : int_to_float(ShifterOutput);
++      }
+     }
++
++    if (inst.part.adrl)
++      adrs_reg = inst.part.shift0 & inst.part.shift1 ? ShifterOutput >> 12 : (INPUTS >> 16) & 0xFFF;
+   }
++
++  dsp->inputs = inputs;
++  dsp->y_reg = y_reg;
++  dsp->frc_reg = frc_reg;
++  dsp->adrs_reg = adrs_reg;
++  dsp->product = product;
++  dsp->shift_reg = shift_reg;
++  dsp->read_value = read_value;
++  dsp->write_value = write_value;
++  dsp->read_pending = read_pending;
++  dsp->write_pending = write_pending;
++  dsp->io_addr = io_addr;
+ }
+ 
+ 
+diff --git a/yabause/src/scspdsp.h b/yabause/src/scspdsp.h
+index c741245..99e662f 100644
+--- a/yabause/src/scspdsp.h
++++ b/yabause/src/scspdsp.h
+@@ -183,7 +183,8 @@ union ScspDspInstruction {
+ #endif
+ 
+ void ScspDspDisasm(u8 addr, char *outstring);
+-void ScspDspExec(ScspDsp* dsp, int addr, u8 * sound_ram);
++void ScspDspRun(ScspDsp* dsp, int steps, u8 * sound_ram);
++void ScspDspChanged(void); /* RG DS: mpro has something else now */
+ 
+ extern ScspDsp scsp_dsp;
+ 

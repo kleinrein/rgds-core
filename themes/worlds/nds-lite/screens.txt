@@ -1,0 +1,125 @@
+# screen layout icon bar heading opacity pitch enterX enterY bend
+
+# library
+Library ticket library top center 150 78 0 12 0
+LibraryOptions ticket library top center 150 78 0 12 0
+SystemDefaults ticket library top center 150 78 0 12 0
+StartingGames ticket play top center 150 78 0 12 0
+Homebrew ticket globe top center 150 78 0 12 0
+RomSetup ticket library top center 150 78 0 12 0
+Discover ticket library top center 150 78 0 12 0
+Systems ticket grid top center 150 78 0 12 0
+
+# settings
+Settings ticket settings top center 150 78 0 12 0
+Placeholder ticket settings top center 150 78 0 12 0
+Confirm ticket settings top center 150 78 0 12 0
+Timezone ticket clock top center 150 78 0 12 0
+System ticket system top center 150 78 0 12 0
+DeviceInfo ticket display top center 150 78 0 12 0
+Maintenance ticket update top center 150 78 0 12 0
+Startup ticket play top center 150 78 0 12 0
+BootWarning ticket shutdown top center 150 78 0 12 0
+Welcome ticket globe top center 150 78 0 12 0
+
+# display
+Display ticket sun top center 150 78 0 12 0
+DisplayOptions ticket display top center 150 78 0 12 0
+Colours ticket palette top center 150 78 0 12 0
+Motion ticket motion top center 150 78 0 12 0
+Appearance ticket palette top center 150 78 0 12 0
+
+# power
+Power ticket power top center 150 78 0 12 0
+BatteryHealth ticket battery top center 150 78 0 12 0
+
+# sound
+Sound ticket sound top center 150 78 0 12 0
+MenuSounds ticket music top center 150 78 0 12 0
+Haptics ticket vibrate top center 150 78 0 12 0
+Microphone ticket microphone top center 150 78 0 12 0
+
+# control
+Controls ticket controls top center 150 78 0 12 0
+DSControls ticket controls top center 150 78 0 12 0
+StickCalibration ticket controls top center 150 78 0 12 0
+
+# network
+Network ticket wifi top center 150 78 0 12 0
+Wifi ticket wifi top center 150 78 0 12 0
+Bluetooth ticket wifi top center 150 78 0 12 0
+PlayTogether ticket wifi top center 150 78 0 12 0
+Nearby ticket wifi top center 150 78 0 12 0
+
+# profiles
+Profiles ticket profile top center 150 78 0 12 0
+ProfilePicker ticket profile top center 150 78 0 12 0
+ProfileEdit ticket profile top center 150 78 0 12 0
+ProfileChoose ticket palette top center 150 78 0 12 0
+ProfileGames ticket profile top center 150 78 0 12 0
+ProfileGameRules ticket profile top center 150 78 0 12 0
+PinPad ticket profile top center 150 78 0 12 0
+KidHome ticket heart top center 150 78 0 12 0
+
+# game
+QuickMenu ticket games top center 150 78 0 12 0
+LeaveGame ticket shutdown top center 150 78 0 12 0
+GameOptions ticket games top center 150 78 0 12 0
+GameAddons ticket games top center 150 78 0 12 0
+GameSwitcher ticket games top center 150 78 0 12 0
+Rewind ticket motion top center 150 78 0 12 0
+Cheats ticket game top center 150 78 0 12 0
+GameInfo ticket game top center 150 78 0 12 0
+SaveGallery ticket save top center 150 78 0 12 0
+EmulatorOptions ticket settings top center 150 78 0 12 0
+Graphics ticket display top center 150 78 0 12 0
+PlayGraphics ticket display top center 150 78 0 12 0
+ShaderPicker ticket shader top center 150 78 0 12 0
+ApplyShader ticket shader top center 150 78 0 12 0
+KidMenu ticket games top center 150 78 0 12 0
+
+# album
+Album ticket album top center 150 78 0 12 0
+Photo ticket wallpaper top center 150 78 0 12 0
+GameArtwork ticket wallpaper top center 150 78 0 12 0
+Scraper ticket update top center 150 78 0 12 0
+AlbumViewer ticket album top center 150 78 0 12 0
+
+# files
+Files ticket files top center 150 78 0 12 0
+PortFiles ticket files top center 150 78 0 12 0
+
+# journal
+Journal ticket clock top center 150 78 0 12 0
+Statistics ticket clock top center 150 78 0 12 0
+Passport ticket clock top center 150 78 0 12 0
+Achievements ticket heart top center 150 78 0 12 0
+
+# apps
+Store ticket apps top center 150 78 0 12 0
+
+# keyboard
+Keyboard ticket type top center 150 78 0 12 0
+
+# chat
+ChatLobby ticket chat top center 150 78 0 12 0
+ChatRoom ticket chat top center 150 78 0 12 0
+ChatNaming ticket type top center 150 78 0 12 0
+
+# voice
+Voice ticket sound top center 150 78 0 12 0
+
+# music
+Music ticket music top center 150 78 0 12 0
+
+# home
+Home ticket globe top center 150 78 0 12 0
+
+# videos
+Videos ticket play top center 150 78 0 12 0
+
+# books
+Books ticket book top center 150 78 0 12 0
+
+# activity
+Activity ticket heart top center 150 78 0 12 0

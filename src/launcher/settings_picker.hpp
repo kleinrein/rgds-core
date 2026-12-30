@@ -23,6 +23,53 @@ void App::show_picker(std::string title, std::vector<std::string> options, int s
     dirty = true;
 }
 
+void App::open_gallery_picker() {
+    gallery_tabs = {{"All", {}}};
+    std::map<std::string, std::vector<int>> categories;
+    std::vector<std::string> names;
+    for (int i = 0; i < int(worlds.size()); ++i) {
+        const auto& pack = worlds[size_t(i)];
+        names.push_back(pack.name);
+        gallery_tabs.front().items.push_back(i);
+        if (!pack.category.empty() && pack.category != "All") {
+            categories[pack.category].push_back(i);
+        }
+    }
+    for (auto& [name, items] : categories) {
+        if (items.size() != worlds.size()) {
+            gallery_tabs.push_back({name, std::move(items)});
+        }
+    }
+    gallery_tab = 0;
+    gallery_shuffle.clear();
+    show_picker("CORE Worlds", std::move(names), int(world_index), [this](int slot) {
+        preferences.world = worlds.at(size_t(gallery_world(slot))).id;
+        remember_appearance();
+    });
+}
+
+void App::gallery_switch(int tab) {
+    const int count = int(gallery_tabs.size());
+    tab = (tab + count) % count;
+    if (tab == gallery_tab) {
+        return;
+    }
+    auto& old = gallery_tabs[gallery_tab];
+    old.scroll = picker_scroll;
+    old.focus = picker_focus;
+    gallery_tab = tab;
+    const auto& next = gallery_tabs[tab];
+    picker_options.clear();
+    for (int index : next.items) {
+        picker_options.push_back(worlds[size_t(index)].name);
+    }
+    picker_motion.stop();
+    gallery_shuffle.clear();
+    picker_scroll = next.scroll;
+    picker_focus = next.focus;
+    dirty = true;
+}
+
 bool App::open_setting_picker() {
     if ((settings.page == Page::GameOptions && settings.focus >= game_options_base() - 3) ||
         (settings.page == Page::EmulatorOptions && settings.focus >= list_count() - 2)) {
@@ -340,6 +387,17 @@ void App::reveal_picker_focus() {
 
 void App::scroll_picker(int position) {
     picker_scroll = std::clamp(position, 0, picker_max_scroll());
+    if (gallery_sheet()) {
+        // Track the scene crossing the middle of the screen, even between rows.
+        const int row = picker_scroll == 0 ? 0
+                        : picker_scroll == picker_max_scroll()
+                            ? picker_rows() - 1
+                            : (picker_scroll + picker_height() / 2) / picker_stride();
+        picker_focus =
+            std::min(row * picker_columns() + picker_focus % picker_columns(), int(picker_options.size()) - 1);
+        dirty = true;
+        return;
+    }
     int first = (picker_scroll + picker_stride() - 1) / picker_stride();
     int last = (picker_scroll + picker_height()) / picker_stride() - 1;
     const int cols = picker_columns();
@@ -363,7 +421,7 @@ int App::picker_first() const {
 
 int App::picker_top() const {
     if (gallery_sheet()) {
-        return 10;
+        return 40;
     }
     return picker_title == "Jump to letter" ? 32 : picker_detail ? 96 : 410 - picker_visible() * picker_stride() - 64;
 }
@@ -405,13 +463,39 @@ void App::picker_action(int code) {
             return;
         }
     }
-    if (gallery_sheet() && (code == 0 || code == 1 || code == 8 || code == 9)) {
+    if (gallery_sheet() &&
+        (code == 0 || code == 1 || code == 8 || code == 9 || code == 12 || code == 13 || code == 14)) {
+        if (code == 13 || code == 14) {
+            return gallery_switch(gallery_tab + (code == 13 ? -1 : 1));
+        }
+        const int previous = gallery_offset();
         picker_motion.stop();
-        const int row = picker_focus / 2;
-        const int next = std::clamp(row + (code == 8 ? -1 : code == 9 ? 1 : 0), 0, picker_rows() - 1);
-        const int column = code <= 1 ? code : picker_focus % 2;
-        picker_focus = std::min(next * 2 + column, int(picker_options.size()) - 1);
+        const int cols = picker_columns(), count = int(picker_options.size());
+        if (code == 12 && count > 1) {
+            // Deal each other world once before starting another shuffle.
+            if (!gallery_shuffle.empty() && gallery_shuffle.back() == picker_focus) {
+                gallery_shuffle.pop_back();
+            }
+            if (gallery_shuffle.empty()) {
+                for (int i = 0; i < count; ++i) {
+                    if (i != picker_focus) {
+                        gallery_shuffle.push_back(i);
+                    }
+                }
+                std::shuffle(gallery_shuffle.begin(), gallery_shuffle.end(), std::minstd_rand(s.GetTicks()));
+            }
+            picker_focus = gallery_shuffle.back();
+            gallery_shuffle.pop_back();
+        } else if (code <= 1) {
+            picker_focus = std::clamp(picker_focus + (code ? 1 : -1), 0, count - 1);
+        } else if (code == 8 || code == 9) {
+            const int row = std::clamp(picker_focus / cols + (code == 8 ? -1 : 1), 0, picker_rows() - 1);
+            picker_focus = std::min(row * cols + picker_focus % cols, count - 1);
+        }
         reveal_picker_focus();
+        if (code != 12) {
+            picker_motion.glide(s.GetTicks(), previous, picker_scroll, preferences.animations);
+        }
         dirty = true;
         return;
     }
@@ -452,6 +536,23 @@ void App::picker_touch(int x, int y) {
         }
         return;
     }
+    if (gallery_sheet() && y < picker_top() + 64) {
+        if (y < 52) {
+            if (x >= 460 && picker_options.size() > 1) {
+                picker_action(12);
+            }
+        } else if (x < 52 || x >= 588) {
+            picker_action(x < 52 ? 13 : 14);
+        } else {
+            const int first = gallery_tab_start();
+            for (int i = first; i < std::min(first + 5, int(gallery_tabs.size())); ++i) {
+                if (point_in(gallery_tab_box(i), x, y)) {
+                    return gallery_switch(i);
+                }
+            }
+        }
+        return;
+    }
     if (y < picker_top()) {
         picker_action(3);
         return;
@@ -464,13 +565,16 @@ void App::picker_touch(int x, int y) {
         return;
     }
     if (gallery_sheet()) {
-        if (y < picker_top() + 64 || y >= picker_top() + 64 + picker_height()) {
+        if (y >= picker_top() + 64 + picker_height()) {
             return;
         }
         for (int i = gallery_first(); i < gallery_end(); ++i) {
             if (point_in(gallery_card(i, picker_top()), x, y)) {
+                const int previous = gallery_offset();
+                picker_motion.stop();
                 picker_focus = i;
                 reveal_picker_focus();
+                picker_motion.glide(s.GetTicks(), previous, picker_scroll, preferences.animations);
                 dirty = true;
                 break;
             }
@@ -541,7 +645,7 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
                                              : std::min(1.f, (now - picker_at) / sheet_in_ms());
     const float ease = world_visible() ? progress * (2.f - progress)
                                        : progress * progress * progress * (progress * (6 * progress - 15) + 10);
-    const int height = 414 - picker_top(); // the card at rest ends just above the footer
+    const int height = gallery_sheet() ? 424 : 414 - picker_top(); // the card at rest ends just above the footer
     int top = y + picker_top() + int(std::lround((height + 24) * (1 - ease)));
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     s.SetRenderDrawColor(r, 0, 0, 0, Uint8(std::lround(92 * ease)));
@@ -550,8 +654,16 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
     s.SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     SDL_Rect sheet_clip{0, y, 640, 424}; // the footer line stays in front of a moving sheet
     s.RenderSetClipRect(r, &sheet_clip);
+    if (gallery_sheet()) {
+        gallery_bottom(r, y, top);
+        s.RenderSetClipRect(r, nullptr);
+        if (!closing) {
+            render_picker_footer(r, y);
+        }
+        return;
+    }
     settings_card(r, 24, top, 592, height);
-    if (world_visible() && !world().glass) {
+    if (world_visible() && !world().glass && !world().breeze) {
         for (int x = 48; x < 600; x += 34) {
             round_rect(r, x, top + 5, 10, 8, 2, "line");
         }
@@ -615,11 +727,7 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
                 bottom > clip.y ? SDL_Rect{clip.x, clip.y, clip.w, bottom - clip.y} : SDL_Rect{0, y, 1, 1};
             s.RenderSetClipRect(r, &inside);
         }
-        if (gallery_sheet()) {
-            gallery_bottom(r, top);
-        } else {
-            render_picker_rows(r, top);
-        }
+        render_picker_rows(r, top);
         if (picker_scrollable()) {
             s.RenderSetClipRect(r, &sheet_clip);
             if (picker_max_scroll() > 0) {
@@ -632,6 +740,10 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
     if (closing) {
         return; // leaving: the page's own footer shows through
     }
+    render_picker_footer(r, y);
+}
+
+void App::render_picker_footer(SDL_Renderer* r, int y) {
     rect(r, 0, y + 424, 640, 56, "background");
     rect(r, 24, y + 424, 592, 1, "line");
     footer_button(r, 12, y + 432, 160, "Cancel", "B", false, footer_pressed(true));
@@ -642,7 +754,7 @@ void App::render_picker_body(SDL_Renderer* r, int y) {
             key_hints(r, 320, y + 452, {{"Y", "Replay"}}, 0, 16, 252);
         }
     } else if (gallery_sheet()) {
-        const auto& name = worlds.at(size_t(picker_focus)).name;
+        const auto& name = picker_options.at(size_t(picker_focus));
         const int width = std::min(264, label_width(name, 18, false));
         raw_label(r, name, 320 - width / 2, centred_label_y(name, 18, y + 452), 18, "ink", width);
     } else {
@@ -668,12 +780,15 @@ void App::render_picker_rows(SDL_Renderer* r, int top) {
         if (focused) {
             alpha_round(r, 40 + dx, row + 3, width, stride - 6, 10, shadow_colour(), preferences.dark ? 70 : 24);
         }
-        if (world_visible()) {
+        const bool breeze = world_visible() && world().breeze;
+        if (breeze) {
+            world_case(r, {40 + dx, row, width, stride - 6}, focused, false);
+        } else if (world_visible()) {
             world_controls(r, {40 + dx, row, width, stride - 6}, theme.at(focused ? "focus" : "panel"), 0);
         } else {
             round_rect(r, 40 + dx, row, width, stride - 6, 10, focused ? "focus" : "panel");
         }
-        if (focused) {
+        if (focused && !breeze) {
             round_rect(r, 40 + dx, row + (stride - 34) / 2, 4, 28, 2, "accent");
         }
         bool layout = picker_title == "Browser layout", swatch = picker_title == "Accent colour",

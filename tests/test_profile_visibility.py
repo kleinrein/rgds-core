@@ -67,7 +67,7 @@ class Base(unittest.TestCase):
             str(self.data), '--rom-dir',
             str(self.nds), '--input-script',
             str(script), '--cache-report',
-            str(report), '--seconds',
+            str(report), '--until-idle', '--seconds',
             str(seconds), *flags
         ]
         for system in systems:

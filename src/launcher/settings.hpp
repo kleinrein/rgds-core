@@ -83,8 +83,48 @@ enum class Page {
     GameAddons,       // Game options > Updates & mods, a 3DS game's (addons_screen.hpp)
 };
 
+// A tile the player put on Home (home_tiles.hpp). `target` is what it opens: a built-in's name, system:<id>,
+// page:<Settings section> or game:<path>. A game keeps its system and title, so its tile is whole before the card is read.
+struct HomePin {
+    std::string target, name, system, title;
+
+    static bool built_in(const std::string& target) {
+        static const std::array<const char*, 9> names = {"settings", "games", "favourites", "recents", "resume",
+                                                         "chat",     "media", "album",      "apps"};
+        return std::find(names.begin(), names.end(), target) != names.end();
+    }
+
+    bool valid() const {
+        for (const auto* text : {&target, &name, &system, &title}) {
+            if (text->find_first_of("\t\r\n") != std::string::npos) {
+                return false;
+            }
+        }
+        if (target.rfind("page:", 0) == 0) {
+            const auto number = target.substr(5);
+            return !number.empty() && number.size() < 3 &&
+                   number.find_first_not_of("0123456789") == std::string::npos && std::stoi(number) <= 12;
+        }
+        return built_in(target) || (target.rfind("system:", 0) == 0 && target.size() > 7) ||
+               (target.rfind("game:", 0) == 0 && target.size() > 5 && !system.empty());
+    }
+
+    std::string line() const { return target + '\t' + name + '\t' + system + '\t' + title; }
+
+    static HomePin parse(const std::string& line) {
+        HomePin pin;
+        std::istringstream fields(line);
+        for (auto* text : {&pin.target, &pin.name, &pin.system, &pin.title}) {
+            std::getline(fields, *text, '\t');
+        }
+        return pin;
+    }
+};
+
 struct Preferences {
     std::string world;
+    // Home's own tiles, in order, for every theme. Empty: each theme's standard ones.
+    std::vector<HomePin> home_tiles;
     std::map<std::string, std::string> variations;
     // Legacy world-wide choices remain fallbacks for untouched variations.
     std::map<std::string, std::string> motions;
@@ -129,6 +169,7 @@ struct Preferences {
     // auto_load on and ask_start off continues it, ask_start asks each time, auto_load off starts from the beginning.
     bool ask_start = false;
     int accent = -1;
+    int lite_accent = -1; // NDS Lite keeps its own colour when Classic is restored.
     ViewStyle view_style = ViewStyle::Theme;
     int view_speed = 1;
     std::string language = "en-US";
@@ -714,11 +755,11 @@ inline constexpr std::array<int, 10> power_rows = {0, 3, 9, 2, 1, 7, 8, 4, 6, 5}
 inline constexpr std::array<int, 12> section_order = {11, 0, 10, 3, 2, 6, 4, 1, 5, 12, 9, 8};
 
 // Theme and Display share the appearance code: the row ids are the original combined list's.
-inline constexpr std::array<int, 4> world_appearance = {12, 6, 3, 13};
+inline constexpr std::array<int, 5> world_appearance = {12, 14, 6, 3, 13};
 
 inline int appearance_row_id(Page page, int index, bool custom = false) {
     // Theme is how the menus look and move; Display is the panel and touch (docs/UI.md#settings).
-    static constexpr std::array<int, 10> theme = {12, 1, 0, 3, 4, 9, 8, 6, 11, 2};
+    static constexpr std::array<int, 11> theme = {12, 1, 0, 3, 4, 9, 8, 14, 6, 11, 2};
     if (custom && page == Page::Appearance) {
         return world_appearance.at(size_t(index));
     }
@@ -743,6 +784,8 @@ struct Settings {
     int device_rows = 4;   // Settings > System > Device information: a fifth while a second card is in
     // Brightness and Playtime opened from Home's bottom bar: Back returns Home, not through Settings.
     bool from_home = false;
+    bool from_tile = false; // opened from a tile on Home: Back goes there, not to the Settings list
+    int motion_row = 8;     // Theme's Animations row: a world has a shorter list
     // The row you left each page from. Back lands on it again instead of the
     // first row, so Library -> Artwork sources -> Back keeps Artwork sources lit.
     std::array<int, 64> remembered{};
@@ -758,6 +801,7 @@ struct Settings {
     void open() {
         page = Page::Settings;
         focus = 0;
+        from_tile = false;
         // A section the root no longer lists (Statistics, from an older state file or Home) starts at the top.
         if (std::find(section_order.begin(), section_order.end(), section) == section_order.end()) {
             section = section_order[0];
@@ -775,7 +819,7 @@ struct Settings {
         } else if (page == Page::Motion) {
             page = Page::Appearance;
             section = 0;
-            focus = 7; // Animations
+            focus = motion_row; // Animations
         } else if (page == Page::Colours) {
             page = Page::Appearance;
             focus = 1;
@@ -832,7 +876,7 @@ struct Settings {
         if (page == Page::Settings) {
             section = section_order[size_t(std::clamp(section_row(section) + delta, 0, int(section_order.size()) - 1))];
         } else if (page == Page::Appearance) {
-            focus = std::clamp(focus + delta, 0, 9);
+            focus = std::clamp(focus + delta, 0, 10);
         } else if (page == Page::DisplayOptions) {
             focus = std::clamp(focus + delta, 0, 2);
         } else if (page == Page::LibraryOptions) {
@@ -988,15 +1032,21 @@ inline void save_system_preferences(const fs::path& path, SystemPreferences p) {
 inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
     std::string line;
     std::ifstream extra(ui);
+    result.home_tiles.clear();
     while (std::getline(extra, line)) {
-        if (line.rfind("world=", 0) == 0 && world_id(line.substr(6))) {
+        if (line.rfind("home_tile=", 0) == 0) {
+            const auto pin = HomePin::parse(line.substr(10));
+            if (pin.valid() && std::none_of(result.home_tiles.begin(), result.home_tiles.end(),
+                                            [&](const HomePin& other) { return other.target == pin.target; })) {
+                result.home_tiles.push_back(pin);
+            }
+        } else if (line.rfind("world=", 0) == 0 && world_id(line.substr(6))) {
             result.world = line.substr(6);
         } else if (line.rfind("signature=", 0) == 0 && world_id(line.substr(10))) {
             result.signatures[""] = line.substr(10);
         } else if (line.rfind("signature.", 0) == 0) {
             const auto eq = line.find('=');
-            if (eq != std::string::npos && world_id(line.substr(10, eq - 10)) &&
-                world_id(line.substr(eq + 1))) {
+            if (eq != std::string::npos && world_id(line.substr(10, eq - 10)) && world_id(line.substr(eq + 1))) {
                 result.signatures[line.substr(10, eq - 10)] = line.substr(eq + 1);
             }
         } else if (line.rfind("motion.", 0) == 0 || line.rfind("motion=", 0) == 0) {
@@ -1011,8 +1061,9 @@ inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
             if (key.size() >= 2 && key[key.size() - 2] == ',' && key.back() >= '1' && key.back() <= '5') {
                 key.resize(key.size() - 2);
             }
-            if ((eq == 6 || (world_id(scope.substr(0, dot)) &&
-                              (dot == std::string::npos || world_id(scope.substr(dot + 1))))) && world_id(key)) {
+            if ((eq == 6 ||
+                 (world_id(scope.substr(0, dot)) && (dot == std::string::npos || world_id(scope.substr(dot + 1))))) &&
+                world_id(key)) {
                 result.motions[scope] = key;
             }
         } else if (line.rfind("variation.", 0) == 0) {
@@ -1050,12 +1101,13 @@ inline void load_ui_preferences(const fs::path& ui, Preferences& result) {
             result.rich_icons = line == "icon_style=rich";
         } else if (line == "high_contrast=0" || line == "high_contrast=1") {
             result.high_contrast = line.back() == '1';
-        } else if (line.rfind("accent=", 0) == 0) {
+        } else if (line.rfind("accent=", 0) == 0 || line.rfind("lite_accent=", 0) == 0) {
+            const auto start = line.find('=') + 1;
             try {
                 size_t end = 0;
-                int value = std::stoi(line.substr(7), &end);
-                if (end == line.size() - 7 && value >= -1 && value < 16) {
-                    result.accent = value;
+                int value = std::stoi(line.substr(start), &end);
+                if (end == line.size() - start && value >= -1 && value < 16) {
+                    (line.front() == 'l' ? result.lite_accent : result.accent) = value;
                 }
             } catch (const std::exception&) {}
         } else if (line.rfind("language=", 0) == 0) {
@@ -1254,6 +1306,12 @@ inline void save_preferences(const fs::path& path, Preferences p) {
     }
     if (world_id(p.world)) {
         extra << "world=" << p.world << '\n';
+    }
+    for (const auto& pin : p.home_tiles) {
+        extra << "home_tile=" << pin.line() << '\n';
+    }
+    if (p.lite_accent >= 0) {
+        extra << "lite_accent=" << p.lite_accent << '\n';
     }
     extra << "accent=" << p.accent << '\n';
     extra << "high_contrast=" << p.high_contrast << '\n';

@@ -77,7 +77,7 @@ class ShaderStudioUiTests(unittest.TestCase):
         if script:
             path = self.root / 'input.txt'
             path.write_text(script)
-            args += ['--input-script', str(path), '--seconds', '1']
+            args += ['--input-script', str(path), '--until-idle', '--seconds', '1']
         else:
             args += ['--frames', str(frames)]
         result = subprocess.run(

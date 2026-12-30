@@ -42,7 +42,7 @@ class LauncherFixture(unittest.TestCase):
                 str(self.data), '--preferences',
                 str(self.prefs), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(script), '--seconds',
+                str(script), '--until-idle', '--seconds',
                 str(max(3, (len(keys) + len(touches)) * 0.2 + 2 + (start - 300) / 1000)), '--cache-report',
                 str(report)
             ],

@@ -48,6 +48,7 @@ inline const std::vector<std::pair<std::string, std::vector<std::string>>>& SYST
         {"psp", {".iso", ".cso"}},
         {"ps2", {}},
         {"dc", {".gdi", ".cdi"}},
+        {"saturn", {}},
         {"gw", {".mgw"}},
         {"scummvm", {}},
         {"arcade", {}},
@@ -82,6 +83,10 @@ inline const std::map<std::string, std::string>& FOLDER_SYSTEMS() {
                                                              {"ps2", "ps2"},
                                                              {"dc", "dc"},
                                                              {"dreamcast", "dc"},
+                                                             {"saturn", "saturn"},
+                                                             {"sega saturn", "saturn"},
+                                                             {"segasaturn", "saturn"},
+                                                             {"ss", "saturn"},
                                                              {"scummvm", "scummvm"},
                                                              {"easyrpg", "easyrpg"},
                                                              {"mkxpz", "mkxpz"},
@@ -208,6 +213,7 @@ inline const std::map<std::string, std::vector<std::string>>& FOLDER_EXTENSIONS(
         {"psp", {".pbp", ".chd"}},
         {"ps2", {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"dc", {".chd", ".cue", ".m3u"}},
+        {"saturn", {".chd", ".cue", ".m3u", ".iso", ".ccd", ".mds"}},
         {"scummvm", {"*"}},
         {"segacd", segacd},
         {"pico", {".md", ".bin", ".gen", ".smd"}},
@@ -698,7 +704,7 @@ inline const std::vector<std::string>& ACTION_BUTTONS() {
 inline constexpr double load_hold = .5;
 
 inline std::vector<std::string> game_triggers(const std::string& system) {
-    if (system == "ps2" || system == "dc" || system == "psx" || system == "amiga") {
+    if (system == "ps2" || system == "dc" || system == "saturn" || system == "psx" || system == "amiga") {
         return {"l2", "r2"};
     }
     if (system == "n64") {

@@ -2,7 +2,7 @@
 
 Rules for launcher screens (`src/launcher/`). Check layout ideas in the [preview](DEVELOPMENT.md#host-preview), then on the real panels.
 
-[Look](#look) · [Controls and input](#controls-and-input) · [Motion](#motion) · [Drawing performance](#drawing-performance) · [RG DS Plus](#rg-ds-plus) · [Settings](#settings) · [Home and library](#home-and-library) · [Control Center](#control-center) · [Toasts and feedback](#toasts-and-feedback)
+[Look](#look) · [Controls and input](#controls-and-input) · [Motion](#motion) · [Drawing performance](#drawing-performance) · [RG DS Plus](#rg-ds-plus) · [Home tiles](#home-tiles) · [Settings](#settings) · [Home and library](#home-and-library) · [Control Center](#control-center) · [Toasts and feedback](#toasts-and-feedback)
 
 ## Look
 
@@ -91,6 +91,20 @@ The layout stays 640x480 and SDL scales it by 1.6 to 1024x768. Anything that wou
 
 To find stretched art, compare a `RGDS_PREVIEW_SCALE=1.6` screenshot with a scaled-up 1x one: areas with detail that barely differ are suspects.
 
+## Home tiles
+
+Home is the player's own, in every theme. Hold a tile, press X on Home, or choose Theme > Home tiles to edit it (`home_editor.hpp`).
+
+- The lower screen is a board of the tiles with a tray under it. Drag a tile to move it; the others make room. Drag it onto the tray, which is then a bin, or tap its minus to remove it.
+- Drag something up from the tray to add it where it is dropped, or tap it to add it last. The tray has Recents, Games, Systems, Apps and Settings pages.
+- The upper screen is the real Home of the theme that is up, drawn as the tiles move.
+- The top bar has Undo, the standard tiles, the selected tile's name (tap to rename) and Done. No step asks for confirmation; each can be undone until Done.
+- By buttons: A picks up and puts down, the D-pad moves, X removes, Y renames, L and R turn the tray's pages, B leaves.
+- Settings moves but never leaves Home.
+- There is one list per profile (`home_tile=` lines in `ui.ini`), shared by all themes. Without one, each theme shows its standard order. A tile whose game, system or app is missing keeps its place and comes back with it.
+- There is no limit. The carousel, cover rows and LCD strips are one endless row; other layouts make pages of nine and turn past either side or with a swipe.
+- Game options has Show on Home for a single game.
+
 ## Settings
 
 ### Principles
@@ -113,7 +127,7 @@ To find stretched art, compare a `RGDS_PREVIEW_SCALE=1.6` screenshot with a scal
 
 | Page | Groups |
 | --- | --- |
-| Theme | How menus look and move: colour mode, accent, high contrast, typeface, icons, background, Home layout, animations |
+| Theme | How menus look and move: colour mode, accent, high contrast, typeface, icons, background, Home layout, Home tiles, animations |
 | Display | Panel and touch: brightness, touch indicator, gestures |
 | Library | Games; Per system (defaults, shader, artwork); Saves; RetroAchievements |
 | Power | Battery; Sleep; Sleep now, Restart, Power off |

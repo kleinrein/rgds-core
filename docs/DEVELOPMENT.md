@@ -137,8 +137,11 @@ python3 tools/test.py --ci --built      # what CI runs, after tools/build.py hos
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tests:runtime python3 -m unittest test_game_menu
 ```
 
-- `tools/test.py` runs one process per test class with `SDL_AUDIODRIVER=dummy`. Failure logs go to `build/test-logs/`.
+- `tools/test.py` runs the test classes in separate processes with `SDL_AUDIODRIVER=dummy`. Failure logs go to `build/test-logs/`.
 - UI tests drive real SDL input with temporary data and skip without the host launcher.
+- A long class is dealt out over several processes (about 30 s each, from the last run's timings), so tests of one class must not depend on each other.
+- `--until-idle` ends a scripted preview once the script is done and nothing has moved, loaded or waited for half a second; `--seconds` is then the limit. Leave it out of a test that proves something over time, such as "at most N frames in two seconds".
+- `tools/build_apps.py` notes the files each app was compiled from (`build/apps/<target>/.<id>.inputs`), so only a header an app includes rebuilds it.
 - `--ci --built` runs all modules except the slow PortMaster assembly test and, when the shader pack is absent, the modules that require it.
 - `test_shader_pixels` needs a real EGL/GLES (Mesa or the Android emulator's SwiftShader).
 - `tools/benchmark_runtime_idle.py --output build/runtime-overhead.json` measures runtime overhead on the host.

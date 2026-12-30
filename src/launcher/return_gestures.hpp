@@ -8,8 +8,9 @@ void App::return_home() {
     systems_menu = false; // a Home gesture from the systems carousel must not leave it shadowing Home
     home_menu = true;
     // Back to the tile the library was entered from (the collection shown may have changed on the way).
-    home_selected = home_origin != SIZE_MAX ? home_fit(home_origin) : size_t(preferences.view) + 1;
-    carousel.reset(home_selected);
+    home_selected = home_fit(home_origin != SIZE_MAX ? home_origin : size_t(preferences.view) + 1);
+    home_loop();
+    carousel.reset(home_position());
     selected_at = s.GetTicks();
     dirty = true;
 }

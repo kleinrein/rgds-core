@@ -19,6 +19,77 @@ class CarouselTimingTests(unittest.TestCase):
 #include <cassert>
 #include <cmath>
 int main(){
+ std::istringstream tracks(R"tracks("Moon Lake.nds" 0 0 0 0 0 100
+"Moon Lake.nds" 500 20 -12 10 45 80
+"Moon Lake.nds" 1000 0 0 0 0 100
+"Bad.nds" 0 0 0 0 0 100
+"Bad.nds" 0 0 0 0 0 100
+"Range.nds" 0 0 0 0 0 100
+"Range.nds" 200 0 0 0 89 100
+)tracks");
+ auto motion=rgds::BreezeTrack::read(tracks);
+ assert(motion.size()==1);
+ auto& custom=motion.at("Moon Lake.nds");
+ assert(std::abs(custom.at(.53).x-10)<1e-6);
+ assert(std::abs(custom.at(.78).yaw-.785398)<1e-5);
+ assert(std::abs(custom.at(1.28).x)<1e-6);
+ // 3DS HOME toolbar: five cubes, one crossing the centre every two seconds.
+ for(int i=0;i<5;++i){
+  auto front=rgds::BreezeOrbit::at(i,i*2.);
+  auto rear=rgds::BreezeOrbit::at(i,i*2.+5.);
+  assert(std::abs(front.x)<.01 && front.size>90 && rear.size<60 && front.y>rear.y);
+ }
+ assert(rgds::breeze_cartridge_angle(3.3)==0);
+ assert(std::abs(rgds::breeze_cartridge_angle(4)-3.14159265)<.001);
+ assert(std::abs(rgds::breeze_cartridge_angle(9)-3.14159265)<.001);
+ for(int i=3334;i<4665;i++){
+  auto a=rgds::breeze_cartridge_angle(i*.001),b=rgds::breeze_cartridge_angle((i+1)*.001);
+  assert(b>=a && b-a<.02);
+ }
+ // All four pinned-game paths start face-on and stay inside the banner.
+ for(auto name: {"Starlight.nds", "Pulse.nds", "Aurora.nds", "Wave Rider.nds"}){
+  auto first=rgds::BreezeGame::at(name,.27);
+  assert(first.x==0 && first.y==0 && first.roll==0 && first.yaw==0 && first.scale==1);
+  for(int ms=0;ms<10000;ms+=16){
+   auto a=rgds::BreezeGame::at(name,ms*.001),b=rgds::BreezeGame::at(name,(ms+16)*.001);
+   assert(std::abs(a.roll)<=11 && std::abs(a.yaw)<=1.08 && a.scale>=.81 && a.scale<=1.08);
+   assert(std::abs(b.x-a.x)<2 && std::abs(b.y-a.y)<2.1 && std::abs(b.yaw-a.yaw)<.05);
+  }
+ }
+ // Three cursor stops before scrolling. The fourth selection advances
+ // a pitch at nearly constant speed, then releases the previous caption.
+ // The near face narrows to an edge at 2.5s, then the far face catches the light.
+ auto face=rgds::BreezeDisc::at(0),edge=rgds::BreezeDisc::at(2.5),back=rgds::BreezeDisc::at(3.5);
+ assert(face.ratio > .8 && face.ratio < .9 && face.roll < -20);
+ assert(std::abs(edge.ratio)<.001 && edge.strength<.01 && edge.roll < -100);
+ assert(back.ratio < -.4 && back.strength > .75 && back.glint > face.glint);
+ for(int ms=0;ms<10000;ms+=16){
+  auto a=rgds::BreezeDisc::at(ms*.001),b=rgds::BreezeDisc::at((ms+16)*.001);
+  assert(std::abs(a.ratio-b.ratio)<.02 && std::abs(a.roll-b.roll)<1.5);
+  assert(a.strength>=0 && a.strength<=1);
+ }
+ rgds::BreezeMotion strip;
+ constexpr int pitch=rgds::BreezeMotion::pitch;
+ assert(strip.center(0,1)==320);
+ assert(strip.center(1,3)==320 && strip.center(2,3)==320+pitch);
+ strip.select(1,2,9,2,-1,500);
+ assert(strip.first==0 && strip.offset(500)==0);
+ strip.select(2,3,9,1,-1,1000);
+ assert(strip.first==1 && strip.previous==1);
+ for(int tick=0;tick<=10;++tick){
+  unsigned ms=unsigned(std::lround(tick*1000./60));
+  assert(std::abs(strip.offset(1000+ms)-pitch*(10-tick)/10.)<=1.);
+ }
+ assert(strip.age(1100)==0 && strip.age(1167)==0 && strip.age(1267)==100);
+ int remaining=strip.offset(1080);
+ strip.select(3,4,9,9,-1,1080);
+ assert(strip.offset(1080)==remaining+pitch);
+ strip.select(4,3,9,0,-1,1120);
+ assert(strip.first==2 && strip.offset(1120)>0 && strip.offset(1287)==0);
+ strip.select(0,8,9,3,-1,1400);
+ assert(strip.first==6 && strip.offset(1400)==0);
+ strip.select(8,0,9,4,-1,1600);
+ assert(strip.first==0 && strip.offset(1600)==0);
  rgds::Carousel c;c.reset(1);c.select(0,20);
  // Thumb-edge grabs retain the exact position, even in large libraries.
  for(size_t count: {size_t(2),size_t(5),size_t(80),size_t(5000)}){

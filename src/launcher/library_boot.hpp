@@ -368,7 +368,7 @@ void App::poll_library_scan() {
     if (o.boot_startup) {
         settings = previous;
         home_menu = previous_home;
-        home_selected = previous_category;
+        home_selected = home_fit(previous_category);
         if (!home_menu) {
             library_view(preferences.view);
         }
@@ -379,7 +379,7 @@ void App::poll_library_scan() {
         }
         settings = previous;
         home_menu = previous_home;
-        home_selected = previous_category;
+        home_selected = home_fit(previous_category);
         carousel.reset(navigation_selected());
     }
     scan_stay = false;

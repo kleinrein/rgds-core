@@ -40,7 +40,7 @@ class FilesPageTests(unittest.TestCase):
             str(self.data), '--preferences',
             str(self.root / 'preferences.ini'), '--state',
             str(self.state), '--input-script',
-            str(path), '--seconds',
+            str(path), '--until-idle', '--seconds',
             str(seconds), '--settings', '--section', 'files'
         ]
         if screenshot: command += ['--screenshot', str(screenshot)]

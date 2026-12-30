@@ -229,6 +229,9 @@ void App::feedback_arc(SDL_Renderer* r, int x, int y, int radius, double start, 
 }
 
 bool App::options_hold() const {
+    if (home_hold()) {
+        return true;
+    }
     return pointer_down && !probe && !home_menu && settings.page == Page::Library && carousel.dragging &&
            !carousel.moved && !carousel.range && !model.games.empty() && pressed_game == model.selected &&
            carousel.tapped(down_x, model.games.size()) == pressed_game &&
@@ -423,7 +426,9 @@ void App::footer_button(SDL_Renderer* r, int x, int y, int w, const std::string&
                         bool primary, bool pressed, Color* tint) {
     const Color fill = primary ? (tint ? *tint : theme.at("accent")) : theme.at(pressed ? "focus" : "panel"),
                 ink = primary ? (tint ? tile_ink(*tint) : theme.at("on_accent")) : theme.at("ink");
-    if (world_visible() && !tint && world().finish != World::Finish::Standard) {
+    if (world_visible() && world().breeze && !tint) {
+        breeze_surface(r, {x, y + (pressed ? 2 : 0), w, 40}, fill, primary, pressed);
+    } else if (world_visible() && !tint && world().finish != World::Finish::Standard) {
         world_case(r, {x, y + (pressed ? 2 : 0), w, 40}, primary || pressed, false);
         if (primary) {
             fill_round(r, x + 2, y + 2 + (pressed ? 2 : 0), w - 4, 36, world().radius - 2, fill);

@@ -77,6 +77,18 @@ void App::start_frame(SDL_Renderer* r, int x, int row, int tile, const std::stri
 std::string App::category_title(size_t index) {
     static const std::array<std::string, home_count> titles = {
         "Settings", "Games", "Favourites", "Recents", "Chat", "Music", "Album", "Apps", "", "Last played"};
+    if (const auto* pin = home_pin(index); pin && !pin->name.empty()) {
+        return pin->name;
+    }
+    if (const auto game = home_game(index)) {
+        return library_title(game->title);
+    }
+    if (const auto system = home_system(index); !system.empty()) {
+        return system_info(system).name;
+    }
+    if (const int section = home_section(index); section >= 0) {
+        return sections.at(size_t(section)).title;
+    }
     if (index == last_played_tile) {
         return titles.back();
     }
@@ -87,10 +99,24 @@ std::string App::category_title(size_t index) {
                              : titles.at(index);
 }
 
-void App::category_icon(SDL_Renderer* r, size_t index, int x, int y, int size) {
+void App::category_icon(SDL_Renderer* r, size_t index, int x, int y, int size, Uint8 opacity) {
     static const std::array<SettingsIcon, home_count> symbols = {
         SettingsIcon::Sliders, SettingsIcon::Cartridge, SettingsIcon::Heart,  SettingsIcon::Clock, SettingsIcon::Chat,
         SettingsIcon::Music,   SettingsIcon::Art,       SettingsIcon::Volume, SettingsIcon::Play,  SettingsIcon::Play};
+    if (const auto game = home_game(index)) {
+        request_icon(r, *game);
+        return game_icon(r, *game, x, y, size);
+    }
+    if (const auto system = home_system(index); !system.empty()) {
+        return system_icon(r, system, x, y, size);
+    }
+    if (const int section = home_section(index); section >= 0) {
+        if (!world_visible() || !preferences.rich_icons || !world_icon(r, world_section(section), x, y, size)) {
+            ui_icon(r, settings_icon_for(sections.at(size_t(section)).title), x + size / 2, y + size / 2, size,
+                    "accent");
+        }
+        return;
+    }
     if (world_visible() && preferences.rich_icons) {
         const char* name = index == last_played_tile || media_at(index) ? "play"
                            : store_at(index)                            ? "apps"
@@ -101,7 +127,7 @@ void App::category_icon(SDL_Renderer* r, size_t index, int x, int y, int size) {
                            : index == 2                                 ? "heart"
                            : index == 3                                 ? "clock"
                                                                         : "settings";
-        if (world_icon(r, name, x, y, size)) {
+        if (world_icon(r, name, x, y, size, opacity)) {
             if (store_at(index)) {
                 store_badge(r, x + size, y, size);
             }
@@ -119,7 +145,7 @@ void App::category_icon(SDL_Renderer* r, size_t index, int x, int y, int size) {
     // Media and Album have rich icons of their own (tools/build_app_icons.py) but no SettingsIcon: their simple-pixel
     // look is the nearest glyph (Play, Art).
     const char* art = media_at(index) ? "media" : album_at(index) ? "album" : nullptr;
-    if (art && preferences.rich_icons && (!world_visible() || world().glass) &&
+    if (art && preferences.rich_icons && !world_visible() &&
         media.draw(r, asset_path(std::string("icons/") + art + ".bmp"), {x, y, size, size}, false)) {
         return;
     }
@@ -277,13 +303,14 @@ void App::ui_icon(SDL_Renderer* r, SettingsIcon symbol, int x, int y, int size, 
         size = int(std::round(size * (1 + .14 * pop)));
         y -= int(std::round(3 * pop));
     }
-    if (world_visible() && preferences.rich_icons && !world().icons.empty() && size >= 18) {
+    if (world_visible()) {
         if (const char* name = world_symbol(symbol); name && world_icon(r, name, x - size / 2, y - size / 2, size)) {
             return;
         }
+        // Missing or unreadable pack art and navigation marks use the World's own ink.
+        return draw_settings_icon(s, r, symbol, x, y, size, theme.at(key));
     }
-    if ((!preferences.rich_icons || (world_visible() && !world().glass)) &&
-        draw_pixel_icon(s, r, symbol, x, y, size, theme.at(key))) {
+    if (!preferences.rich_icons && draw_pixel_icon(s, r, symbol, x, y, size, theme.at(key))) {
         return;
     }
     auto name = icon_asset(symbol);
@@ -342,7 +369,8 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
         raw_label(r, style == M::Console && focused ? ">_" : number, dx + 46, row + 19, 21,
                   focused ? "accent" : "muted", 40);
     } else if (world_visible()) {
-        const bool compact = world().finish == World::Finish::Terminal || world().finish == World::Finish::LCD;
+        const bool compact =
+            world().finish == World::Finish::Terminal || (world().finish == World::Finish::LCD && !world().breeze);
         if (compact || !preferences.rich_icons || world().icons.empty()) {
             round_rect(r, 39 + dx, row + 12, 42, 42, compact ? 4 : 12, "slot");
         }
@@ -351,7 +379,8 @@ void App::list_row(SDL_Renderer* r, int y, int index, const std::string& title, 
     }
     // The Settings root's Files row has a rich icon of its own (tools/build_app_icons.py); the Folder glyph inside
     // Files stays the plain one.
-    const bool files_art = settings.page == Page::Settings && title == "Files" && preferences.rich_icons &&
+    const bool files_art = !world_visible() && settings.page == Page::Settings && title == "Files" &&
+                           preferences.rich_icons &&
                            media.draw(r, asset_path("icons/files.bmp"), {60 + dx - 13, row + 20, 26, 26}, false);
     const char* control = world_visible() ? world_control_icon(index) : nullptr;
     if (!numeric && !files_art && !(control && world_icon(r, control, 43 + dx, row + 16, 34))) {
@@ -478,6 +507,17 @@ void App::draw_toggle(SDL_Renderer* r, int x, int y, const std::string& name, bo
         const Color fill = blend(theme.at("line"), theme.at("accent"), int(slide * 100));
         using F = World::Finish;
         const auto finish = world().finish;
+        if (world().breeze) {
+            fill_round(r, x, y, 44, 28, 10, fill);
+            alpha_round(r, x + 2, y + 2, 40, 12, 6, {255, 255, 255}, world().night ? 28 : 70);
+            alpha_round(r, knob, y + 4, 22, 22, 8, shadow_colour(), 100);
+            round_rect(r, knob, y + 3, 22, 22, 8, "panel");
+            for (int i : {8, 13}) {
+                rect(r, knob + i, y + 9, 2, 10, "muted");
+            }
+            say();
+            return;
+        }
         const bool square = finish == F::Terminal || finish == F::LCD;
         fill_round(r, x, y, 44, 28, glass ? 14 : square ? 3 : 6, fill);
         if (finish == F::Leather || finish == F::Orchard) {
@@ -522,7 +562,7 @@ void App::draw_scrollbar(SDL_Renderer* r, int x, int y, int height, int thumb, i
     if (world_visible() && width >= 16 && thumb >= 16) {
         // Keep the full touch target while shrinking the visual weight at rest.
         const int half = dragging ? 8 : hover ? 6 : 4;
-        const int radius = world().glass ? half : 2;
+        const int radius = world().glass || world().breeze ? half : 2;
         round_rect(r, cx - 3, y, 6, height, 3, "slot");
         fill_round(r, cx - half, y + offset, half * 2, thumb, radius,
                    blend(theme.at("line"), theme.at("accent"), dragging ? 100 : 72));

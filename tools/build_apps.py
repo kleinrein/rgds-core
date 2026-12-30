@@ -16,12 +16,14 @@ Apps with included=1 in app.ini come with the system: tools/own_os_build.py call
 device zips in the release's apps-included/, and runtime/apps.py install_included installs them at the start.
 """
 import argparse
+import fcntl
 import os
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,6 +87,32 @@ def kit_inputs():
     return files
 
 
+def record_inputs(record, command, env, sources):
+    """Writes down the files the compiler really read, so a launcher header no app includes rebuilds no app."""
+    listed = subprocess.run(
+        [part for part in command if not part.startswith(('-Wl,', '-l', '-flto'))] + ['-MM', '-x', 'c++', '-'],
+        cwd=ROOT,
+        env=env,
+        # Together on stdin: zig lists the headers of one source at a time.
+        input=''.join('#include "%s"\n' % (ROOT / source) for source in sources),
+        capture_output=True,
+        text=True
+    )
+    if listed.returncode:
+        print('  no list of its headers, so any of them rebuilds it: ' + listed.stderr.strip()[:200])
+        record.unlink(missing_ok=True)
+        return
+    words = listed.stdout.replace('\\\n', ' ').split()
+    record.write_text('\n'.join(sorted({word for word in words if (ROOT / word).is_file()})) + '\n')
+
+
+def recorded_inputs(record):
+    """The files of the last build, or None when there is no list or one of them is gone."""
+    if not record.exists(): return None
+    paths = [ROOT / line for line in record.read_text().splitlines()]
+    return paths if paths and all(path.exists() for path in paths) else None
+
+
 def icon(folder, staged):
     fields = manifest(folder)
     name = fields.get('icon', 'icon.png')
@@ -95,6 +123,15 @@ def icon(folder, staged):
 
 
 def build_app(folder, target, includes):
+    """One build of an app at a time: tools/test.py runs parts of a test class side by side, and each asks for it."""
+    locks = ROOT / 'build' / 'apps' / target
+    locks.mkdir(parents=True, exist_ok=True)
+    with open(locks / ('.' + folder.name + '.lock'), 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return build_locked(folder, target, includes)
+
+
+def build_locked(folder, target, includes):
     fields = manifest(folder)
     app_id, program = folder.name, fields.get('exec', folder.name)
     command, env = compiler(target)
@@ -105,19 +142,20 @@ def build_app(folder, target, includes):
     staged.mkdir(parents=True, exist_ok=True)
     output = staged / program
     sources = sorted((folder / 'src').glob('*.cpp'))
-    inputs = sources + list((folder / 'src').glob('*.hpp')) + kit_inputs()
+    own = sources + list((folder / 'src').glob('*.hpp')) + [ROOT / source for source in KIT_SOURCES]
+    record = staged.parent / ('.' + app_id + '.inputs')
+    recorded = recorded_inputs(record)
+    inputs = own + (kit_inputs() if recorded is None else recorded)
     if output.exists() and output.stat().st_mtime >= newest(inputs) and not os.environ.get('RGDS_REBUILD'):
         print('%s is up to date.' % output.relative_to(ROOT))
     else:
         print('Building %s: %s' % (target, output.relative_to(ROOT)), flush=True)
         candidate = output.with_name('.' + program + '.tmp')
-        subprocess.run(
-            command + includes + list(KIT_INCLUDES) + ['-I' + str((folder / 'src').relative_to(ROOT))] +
-            [str(source.relative_to(ROOT)) for source in sources] + list(KIT_SOURCES) + ['-o', str(candidate)],
-            cwd=ROOT,
-            env=env,
-            check=True
-        )
+        began = time.time()
+        command = command + includes + list(KIT_INCLUDES) + ['-I' + str((folder / 'src').relative_to(ROOT))]
+        compiled = [str(source.relative_to(ROOT)) for source in sources] + list(KIT_SOURCES)
+        subprocess.run(command + compiled + ['-o', str(candidate)], cwd=ROOT, env=env, check=True)
+        record_inputs(record, command, env, compiled)
         if target == 'device':
             sys.path.insert(0, str(ROOT / 'tools'))
             from elf_abi import inspect_elf
@@ -128,6 +166,7 @@ def build_app(folder, target, includes):
                     'Unexpected device ABI for %s: %s, glibc %s' % (app_id, info['machine'], info['glibc_minimum'])
                 )
         candidate.chmod(0o755)
+        os.utime(candidate, (began, began))  # a file saved while this compiled is newer, and builds again
         candidate.replace(output)
     shutil.copy2(folder / 'app.ini', staged / 'app.ini')
     icon(folder, staged)

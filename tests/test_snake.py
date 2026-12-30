@@ -335,7 +335,7 @@ class SnakeLauncherTests(unittest.TestCase):
                 str(self.data / 'preferences.ini'), '--rom-dir',
                 str(self.root / 'nds'), '--system-dir', 'apps=' + str(self.apps), '--input-script',
                 str(self.root / 'input.txt'), '--cache-report',
-                str(report), '--seconds',
+                str(report), '--until-idle', '--seconds',
                 str(seconds)
             ],
             cwd=ROOT,

@@ -362,6 +362,7 @@ uint32_t achievement_console(const std::string& system, const std::string& file_
         {"c64", RC_CONSOLE_COMMODORE_64},
         {"psp", RC_CONSOLE_PSP},
         {"dc", RC_CONSOLE_DREAMCAST},
+        {"saturn", RC_CONSOLE_SATURN},
         {"nds", RC_CONSOLE_NINTENDO_DS},
     };
     // Not offered: the Pico, the Atari 5200, the Amiga, Game & Watch, PICO-8 and ScummVM (rcheevos cannot identify their games).

@@ -245,7 +245,7 @@ void App::store_action(int code) {
         settings.page = Page::Library;
         store_flight = {};
         if (home_menu && store_available()) {
-            select_navigation(store_tile(), false);
+            select_tile(store_tile(), false);
         }
         view_route = ViewTravel::Back;
     } else if (code == 8 || code == 9) {

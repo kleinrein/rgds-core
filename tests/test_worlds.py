@@ -22,8 +22,8 @@ class WorldAssets(unittest.TestCase):
     def test_activity_controls_and_motion_names_have_catalog_entries(self):
         launcher = ROOT / 'src/launcher'
         keys = {
-            row.split('\t')[0] for row in (ROOT / 'assets/locales/en-US.tsv').read_text().splitlines()
-            if row and not row.startswith('#')
+            row.split('\t')[0]
+            for row in (ROOT / 'assets/locales/en-US.tsv').read_text().splitlines() if row and not row.startswith('#')
         }
         # Catalog parity is checked separately. Pack titles are supplied by the theme.
         for name in ('world_play.hpp', 'world_puzzles.hpp'):
@@ -42,7 +42,7 @@ class WorldAssets(unittest.TestCase):
         header = (ROOT / 'src/launcher/worlds.hpp').read_text()
         screens = re.findall(r'"(\w+)"', header.split('screen_names[] = {')[1].split('};')[0])
         self.assertEqual(screens[:len(pages)], pages)
-        for name in BUNDLED:
+        for name in (*BUNDLED, "nds-lite"):
             lines = (ROOT / 'themes/worlds' / name / 'screens.txt').read_text().splitlines()
             self.assertCountEqual([line.split()[0] for line in lines if line and not line.startswith('#')], screens)
 
@@ -54,7 +54,7 @@ class WorldAssets(unittest.TestCase):
         self.assertEqual(len(set(activities)), len(BUNDLED))
 
     def test_packs(self):
-        for name in BUNDLED:
+        for name in (*BUNDLED, "nds-lite"):
             pack = ROOT / 'themes/worlds' / name
             self.assertLess((pack / 'scene.bmp').stat().st_size, 3 * 1024 * 1024)
             self.assertGreaterEqual(len(list((pack / 'sounds').glob('*.wav'))), 8)
@@ -74,11 +74,7 @@ class WorldPreview(unittest.TestCase):
 
     def preview(self, *options, script='', replay=False):
         report, shot = self.data / 'report.json', self.data / 'screen.bmp'
-        args = [
-            str(BINARY), '--preview', '--data',
-            str(self.data), '--cache-report',
-            str(report), *options
-        ]
+        args = [str(BINARY), '--preview', '--data', str(self.data), '--cache-report', str(report), *options]
         env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
         if replay:
             env['RGDS_REPLAY_CLOCK'] = '1'
@@ -87,18 +83,31 @@ class WorldPreview(unittest.TestCase):
         if script:
             path = self.data / 'input.txt'
             path.write_text(script)
-            args += ['--input-script', str(path), '--seconds', '2']
+            args += ['--input-script', str(path), '--until-idle', '--seconds', '2']
         else:
             args += ['--frames', '4']
-        subprocess.run(
-            args,
-            cwd=ROOT,
-            env=env,
-            check=True,
-            timeout=30 if replay else 12,
-            capture_output=True
-        )
+        subprocess.run(args, cwd=ROOT, env=env, check=True, timeout=30 if replay else 12, capture_output=True)
         return json.loads(report.read_text()), b'' if replay else shot.read_bytes()
+
+    def test_room_settings_keep_world_art_with_classic_pixel_preference(self):
+        # Sample the twelve drawer icons, away from labels and focus borders.
+        def icons(style):
+            self.ui.write_text(f'schema=1\nworld=room\nicon_style={style}\nanimations=0\nmenu_music=0\n')
+            report, bmp = self.preview('--settings')
+            self.assertEqual(report['world_id'], 'room')
+            start = int.from_bytes(bmp[10:14], 'little')
+            rows = []
+            for cy in range(588, 888, 54):
+                for cx in (48, 357):
+                    pixels = []
+                    for y in range(cy - 12, cy + 12):
+                        pos = start + ((959 - y) * 640 + cx - 12) * 4
+                        pixels.extend(bmp[i:i + 3] for i in range(pos, pos + 96, 4))
+                    self.assertGreater(len(set(pixels)), 20, (style, cx, cy))
+                    rows.append(pixels)
+            return rows
+
+        self.assertEqual(icons('pixel'), icons('rich'))
 
     def test_screen_overrides_and_fallback(self):
         root = self.data / 'themes'
@@ -185,7 +194,7 @@ class WorldPreview(unittest.TestCase):
             *self.gallery_options(),
             '--section',
             'theme',
-            script='500 key Right\n850 key A\n950 key Left\n1050 key Down\n1300 key A\n'
+            script='500 key Right\n850 key A\n950 key Left\n1050 key Right\n1150 key Right\n1300 key A\n'
         )
         self.assertIn('world=room\n', self.ui.read_text())
         self.assertEqual(report['music_reads'], 3)
@@ -215,6 +224,212 @@ class WorldPreview(unittest.TestCase):
             self.assertEqual(draw(pack, 1), themed)
             self.assertNotEqual(themed, contrast)
 
+    def test_nds_lite_controls(self):
+        menu = 'click 320 450'
+        alarm = 'click 610 450'
+        cases = [
+            (['key Down', 'key Right'], 'Home', 2, 0, -1, 0),
+            ([menu], 'Settings', 5, 0, -1, 0),
+            ([menu, 'click 375 350', 'key Left', 'key Return', 'key b'], 'Settings', 5, 2, 3, 0),
+            ([menu, 'click 500 350', 'key b'], 'Settings', 5, 3, -1, 0),
+            (['click 220 240'], 'ChatLobby', 1, 0, -1, 0),
+            (['click 250 103'], 'Library', 0, 0, -1, 0),
+            ([menu, 'key Right', 'key Return', 'key Return'], 'Settings', 5, 1, 0, 1),
+            ([menu, 'key y', 'key b', 'key b'], 'Home', 5, 0, -1, 0),
+            ([alarm], 'Home', 6, 0, -1, 4),
+            ([alarm, 'key Return'], 'Home', 6, 0, -1, 2),
+            ([alarm, 'click 320 235', 'key Up', 'key Return', 'key Return'], 'Home', 6, 0, -1, 0),
+        ]
+        for actions, page, home, group, sub, mode in cases:
+            with self.subTest(actions=actions):
+                self.ui.write_text('schema=1\nworld=nds-lite\nanimations=0\nmenu_music=0\nmenu_sounds=1\n')
+                script = ''.join(f'{200+i*260} {a}\n' for i, a in enumerate(actions))
+                r, _ = self.preview('--home', script=script, replay=True)
+                self.assertEqual(r['world_id'], 'nds-lite')
+                self.assertEqual((r['world_screen'], r['lite_home'], r['lite_group'], r['lite_sub'], r['lite_alarm']),
+                                 (page, home, group, sub, mode))
+                self.assertGreater(r['sound_plays'], 0)
+
+    def lite_replay(self, actions):
+        self.ui.write_text('schema=1\nworld=nds-lite\naccent=3\nanimations=0\nmenu_music=0\nmenu_sounds=1\n')
+        script = ''.join(f'{150+i*180} {a}\n' for i, a in enumerate(['click 320 450', *actions]))
+        return self.preview('--home', script=script, replay=True)[0]
+
+    def test_nds_lite_editors(self):
+        # Centre, above, right, and the extra tile to the left of Nickname.
+        for group, editors in enumerate([[1, 2, 3], [0, 4, 5], [6, 7, 8, 9]]):
+            x = 135 + group * 120
+            for sub, editor in enumerate(editors):
+                with self.subTest(group=group, sub=sub):
+                    dx, y = [(0, 230), (0, 115), (120, 230), (-120, 230)][sub]
+                    actions = [f'click {x} 350', f'click {x+dx} {y}']
+                    r = self.lite_replay(actions)
+                    self.assertEqual((r['world_screen'], r['lite_group'], r['lite_sub'], r['lite_editor'],
+                                      r['lite_alarm']), ('Settings', group, sub, editor, int(editor == 0)))
+                    r = self.lite_replay([*actions, 'key b'])
+                    self.assertEqual((r['lite_group'], r['lite_sub'], r['lite_editor'], r['lite_alarm']),
+                                     (group, sub, 0, 0))
+
+    def test_nds_lite_touch_check(self):
+        taps = ['click 500 350', 'click 400 200', 'click 80 80', 'click 560 400', 'click 320 240']
+        for i, expected in enumerate([0, 0, 1, 2, 3], 1):
+            r = self.lite_replay(taps[:i])
+            self.assertEqual((r['lite_editor'], r['lite_cursor']), (10, expected))
+        self.assertEqual(self.lite_replay(taps + ['key Return'])['lite_cursor'], 0)
+        self.assertEqual(self.lite_replay(taps + ['key b'])['lite_editor'], 0)
+
+    def test_nds_lite_save(self):
+        user = 'click 375 350'
+        for actions, expected in [
+            (['click 135 350', 'click 135 230', 'click 475 130', 'click 460 450'], 'language=1'),
+            ([user, 'click 255 230', 'key Up', 'key Right', 'key Up', 'key Return'], 'birthday=02-02'),
+            ([user, 'click 495 230', 'key Return', 'key y'], 'message=1'),
+            ([user, 'click 375 230', 'key Down', 'key Return', 'click 460 450'], 'nickname=q'),
+        ]:
+            r = self.lite_replay(actions)
+            self.assertEqual(r['lite_editor'], 0)
+            self.assertIn(expected, (self.data / 'ds.ini').read_text().splitlines())
+        before = (self.data / 'ds.ini').read_bytes()
+        self.lite_replay([user, 'click 495 230', 'key Return', 'key b'])
+        self.assertEqual((self.data / 'ds.ini').read_bytes(), before)
+
+    def test_nds_lite_colour_and_screen_touch(self):
+        for group, tile, choice, expected in [
+            (375, '375 115', '250 200', 6),
+            (135, '255 230', '180 300', 1),
+        ]:
+            with self.subTest(group=group):
+                r = self.lite_replay([f'click {group} 350', 'click ' + tile, 'click ' + choice, 'click 460 450'])
+                self.assertEqual(r['lite_editor'], 0)
+                script = f'200 click 320 450\n400 click {group} 350\n600 click {tile}\n'
+                reopened, _ = self.preview('--home', script=script, replay=True)
+                self.assertEqual(reopened['lite_cursor'], expected)
+                self.assertIn('accent=3', self.ui.read_text().splitlines())
+
+    def test_nds_lite_system_defaults(self):
+        for group, tile, path, expected in [
+            (135, '135 115', 'system-defaults/nds.ini', 'start=continue'),
+            (135, '255 230', 'system-defaults/gba.ini', 'second=swap'),
+            (255, '255 115', 'system.ini', 'date_format=1'),
+            (255, '375 230', 'system.ini', 'time_format=1'),
+        ]:
+            with self.subTest(path=path, expected=expected):
+                actions = [f'click {group} 350', 'click ' + tile, 'key Right', 'key Return']
+                r = self.lite_replay(actions)
+                self.assertEqual(r['lite_editor'], 0)
+                self.assertIn(expected, (self.data / path).read_text().splitlines())
+                self.assertEqual(self.lite_replay(actions[:2])['lite_cursor'], 1)
+
+    def test_nds_lite_settings_entrance(self):
+        # Run across the intentionally still interval before the row rises.
+        # An early direction skips it, and reduced motion never schedules ticks.
+        for animations, move_at, expected in [(1, 2600, 8), (1, 400, 2), (0, 2600, 2)]:
+            with self.subTest(animations=animations, move_at=move_at):
+                self.ui.write_text(f'schema=1\nworld=nds-lite\nanimations={animations}\nmenu_music=0\nmenu_sounds=1\n')
+                script = self.data / 'entrance.txt'
+                script.write_text(f'200 click 320 450\n{move_at} key Right\n')
+                report = self.data / 'entrance.json'
+                env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', RGDS_REPLAY_CLOCK='1')
+                subprocess.run([str(BINARY), '--preview', '--home', '--data', str(self.data),
+                                '--input-script', str(script), '--seconds', '4', '--cache-report', str(report)],
+                               cwd=ROOT, env=env, check=True, timeout=30, capture_output=True)
+                result = json.loads(report.read_text())
+                self.assertEqual((result['world_screen'], result['lite_group']), ('Settings', 1))
+                self.assertEqual(result['sound_plays'], expected)
+
+    def test_nds_lite_nearby_sheet(self):
+        self.ui.write_text('schema=1\nworld=nds-lite\nanimations=1\nmenu_music=0\n')
+        r, _ = self.preview('--home', script='350 click 450 235\n', replay=True)
+        self.assertEqual(r['nearby']['sheet'], 1)
+        self.assertFalse(r['nearby']['looking'])
+
+    def test_sky_breeze_carousel_and_shortcuts(self):
+        for script, selected, focus, screen in [
+            ('250 key Left\n', 2, -1, 'Home'),
+            ('250 click 320 322\n', 2, -1, 'Home'),
+            ('250 click 152 322\n', 3, -1, 'Home'),
+            ('250 key Right\n500 click 15 245\n', 1, -1, 'Home'),
+            ('250 click 625 245\n', 9, -1, 'Home'),
+            ('250 key Up\n500 key Right\n', 1, 5, 'Home'),
+            ('250 key Up\n500 key Down\n750 key Right\n', 9, -1, 'Home'),
+            ('250 click 96 450\n', 0, -1, 'Settings'),
+            ('250 click 450 450\n', 1, -1, 'Library'),
+            ('250 key Up\n500 click 450 450\n', 1, -1, 'Display'),
+            ('250 key Left\n500 key Left\n750 key Left\n1000 key Right\n', 3, -1, 'Home'),
+        ]:
+            with self.subTest(script=script):
+                self.ui.write_text('schema=1\nworld=sky-breeze\nanimations=0\nmenu_music=0\n')
+                report, _ = self.preview('--home', script=script, replay=True)
+                self.assertEqual(report['world_id'], 'sky-breeze')
+                self.assertEqual(report['home_selected'], selected)
+                self.assertEqual(report['home_bar_focus'], focus)
+                self.assertEqual(report['world_screen'], screen)
+
+    def test_sky_breeze_game_track_and_reduced_motion(self):
+        root = self.data / 'themes'
+        shutil.copytree(ROOT / 'themes/default', root / 'default')
+        pack = root / 'worlds/demo'
+        shutil.copytree(ROOT / 'themes/worlds/sky-breeze', pack)
+        games = self.data.resolve() / 'roms'
+        games.mkdir()
+        game = games / 'Moon Lake.nds'
+        game.write_bytes(bytes(32768))
+
+        def render(offset, animated):
+            (pack / 'game-motion.txt').write_text(
+                ''.join(f'"Moon Lake.nds" {ms} {offset} 0 0 0 100\n' for ms in (0, 800))
+            )
+            self.ui.write_text(
+                f'schema=1\nworld=demo\nmenu_music=0\nanimations={animated}\nhome_tile=game:{game}\t\tnds\tMoon Lake\n'
+            )
+            report, bmp = self.preview('--themes', str(root / 'default'), '--rom-dir', str(games), '--home')
+            self.assertEqual(report['home_list'], f'game:{game}')
+            self.assertEqual(report['world_id'], 'demo')
+            start = int.from_bytes(bmp[10:14], 'little')
+            return b''.join(bmp[pos:pos + 4 * 110] for y in range(120, 230)
+                            for pos in [start + ((959 - y) * 640 + 175) * 4])
+
+        self.assertNotEqual(render(-90, 1), render(90, 1))
+        self.assertEqual(render(-90, 0), render(90, 0))
+
+    def test_sky_breeze_home_coverage(self):
+        for variant in ('', 'midnight'):
+            self.ui.write_text(f'schema=1\nworld=sky-breeze\nvariation.sky-breeze={variant}\nmenu_music=0\n')
+            report, _ = self.preview('--home', script=''.join(f'{200+i*210} key Right\n' for i in range(6)), replay=True)
+            self.assertEqual(report['home_list'], 'recents,favourites,games,resume,settings,chat,media,album,apps')
+            self.assertEqual(report['home_selected'], 7)
+            self.assertEqual(report['render_file_reads'], 0)
+
+    def test_sky_breeze_midnight(self):
+        self.ui.write_text('schema=1\nworld=sky-breeze\nanimations=0\nmenu_music=0\n')
+        _, day = self.preview('--home')
+        # Variation follows CORE Worlds, Home tiles, Animations and Typeface.
+        steps = ''.join(f'{at} key Down\n' for at in (200, 400, 600, 800))
+        self.preview(
+            '--settings', '--section', 'theme', script=steps + '1000 key A\n1300 key Down\n1600 key A\n', replay=True
+        )
+        self.assertIn('variation.sky-breeze=midnight', self.ui.read_text())
+        report, night = self.preview('--home')
+        self.assertEqual(report['world_variation'], 'midnight')
+        self.assertEqual(report['render_file_reads'], 0)
+        # The board and deeper settings use the same wallpaper and status strip as Home.
+        samples = [day, night]
+        for options in [('--settings',), ('--settings', '--section', 'display')]:
+            report, detail = self.preview(*options)
+            self.assertEqual(report['render_file_reads'], 0)
+            samples.append(detail)
+            wallpaper = 122 + ((959 - 122) * 640 + 42) * 4
+            self.assertEqual(detail[wallpaper:wallpaper + 3], night[wallpaper:wallpaper + 3])
+        # The connected badge keeps the same two blue bands in either palette.
+        for screen in samples:
+            for y, rgb in [(13, (58, 182, 246)), (30, (31, 168, 237))]:
+                offset = 122 + ((959 - y) * 640 + 53) * 4
+                self.assertEqual(tuple(screen[offset:offset + 3][::-1]), rgb)
+        # Compare the upper wallpaper and lower toolbar away from icons.
+        for x, y in [(42, 122), (10, 510)]:
+            offset = 122 + ((959 - y) * 640 + x) * 4
+            self.assertGreater(sum(day[offset:offset + 3]) - sum(night[offset:offset + 3]), 300)
+
     def test_shelf_and_orbit_use_their_own_focus_order(self):
         for pack, target in [('room', 2), ('crystal', 9)]:
             self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\nmenu_music=0\n')
@@ -239,7 +454,7 @@ class WorldPreview(unittest.TestCase):
         section = ('--settings', '--section', 'theme')
         report, _ = self.preview(*section, script='240 click 210 118\n')
         self.assertTrue(report['picker_open'])
-        report, _ = self.preview(*section, script='250 key Right\n550 key Down\n800 key A\n')
+        report, _ = self.preview(*section, script='250 key Right\n550 key Down\n700 key Down\n900 key A\n')
         self.assertEqual(report['world_id'], 'crystal')
         self.assertEqual(report['world_screen'], 'Motion')
         for saved in ('background=plain', 'icon_style=pixel', 'home_layout=carousel', 'high_contrast=1'):
@@ -247,8 +462,8 @@ class WorldPreview(unittest.TestCase):
         report, _ = self.preview(*section, script='300 click 475 118\n')
         self.assertEqual(report['picker_focus'], 1)
         self.assertTrue(report['picker_open'])
-        report, _ = self.preview(*section, script='300 key Down\n550 key Down\n800 key Down\n')
-        self.assertEqual(report['profile_focus'], 3)  # Variation follows Typeface.
+        report, _ = self.preview(*section, script='300 key Down\n500 key Down\n700 key Down\n900 key Down\n')
+        self.assertEqual(report['profile_focus'], 4)  # Variation follows Typeface.
         report, _ = self.preview(*section, script='300 key A\n550 key Left\n800 key A\n')
         self.assertEqual(report['world_id'], '')
         self.assertIn('high_contrast=1', self.ui.read_text())
@@ -267,18 +482,51 @@ class WorldPreview(unittest.TestCase):
         panel = slice(-432 * 640 * 4, -48 * 640 * 4)
         self.assertTrue(preview[panel] == home[panel], 'The gallery should draw the same scene as Home')
 
+    def test_gallery_categories_and_shuffle_only_preview(self):
+        self.ui.write_text('schema=1\nanimations=0\nmenu_music=0\n')
+        section = ('--settings', '--section', 'theme')
+        for step, focus in (
+            ('450 key Right\n600 key ]\n800 key [\n', 1),
+            ('450 click 205 78\n700 key [\n', 0),
+            ('450 key ]\n700 click 95 78\n', 0),
+            ('450 key Right\n600 key Right\n750 key Right\n', 3),
+            ('450 key Y\n', None),
+            ('450 click 548 28\n', None),
+        ):
+            with self.subTest(step=step):
+                report, _ = self.preview(*section, script='250 key A\n' + step, replay=True)
+                self.assertTrue(report['picker_open'])
+                self.assertEqual(report['world_id'], '')
+                self.assertEqual(report['render_file_reads'], 0)
+                if focus is None:
+                    self.assertGreater(report['picker_focus'], 0)
+                else:
+                    self.assertEqual(report['picker_focus'], focus)
+
+    def test_gallery_filtered_apply_by_controller_and_touch(self):
+        section = (*self.gallery_options(), '--section', 'theme')
+        self.ui.write_text('schema=1\nanimations=0\nmenu_music=0\n')
+        # All, Nature (Crystal), Playful (Room), Retro (Classic).
+        report, _ = self.preview(*section, script='250 key A\n450 key ]\n650 key ]\n850 key A\n')
+        self.assertEqual(report['world_id'], 'room')
+        report, _ = self.preview(*section, script='250 key A\n450 click 250 75\n650 key A\n')
+        self.assertEqual(report['world_id'], 'crystal')
+
     def test_gallery_scroll_preview_and_apply(self):
         # A partial last row, independent of which themes ship with the launcher.
         root = self.data / 'themes'
         shutil.copytree(ROOT / 'themes/default', root / 'default')
-        for i in range(8):
-            shutil.copytree(ROOT / 'themes/worlds/crystal', root / 'worlds' / f'pack{i}')
+        for suffix in 'abcdefgh':
+            shutil.copytree(ROOT / 'themes/worlds/crystal', root / 'worlds' / f'pack{suffix}')
         section = ('--themes', str(root / 'default'), '--settings', '--section', 'theme')
         self.ui.write_text('schema=1\nanimations=0\n')
         opened = '250 key A\n'
         down = '400 key Down\n550 key Down\n700 key Down\n850 key Down\n'
+        restored, _ = self.preview(*section, script=opened + '400 wheel 0 -5\n650 key ]\n850 key [\n', replay=True)
+        self.assertEqual(restored['picker_scroll'], 200)
+        self.assertEqual(restored['picker_focus'], 4)
         for step in (
-            down, '450 click 588 398\n', '450 tap 480 390\n520 drag 480 100\n650 release\n', '450 wheel 0 -6\n'
+            down, '450 click 628 398\n', '450 tap 480 410\n520 drag 480 30\n650 release\n', '450 wheel 0 -10\n'
         ):
             with self.subTest(step=step):
                 report, _ = self.preview(*section, script=opened + step + '1100 click 160 345\n')
@@ -289,7 +537,7 @@ class WorldPreview(unittest.TestCase):
                 self.assertEqual(report['render_file_reads'], 0)
         report, _ = self.preview(*section, script=opened + down + '1050 key Up\n1200 key Right\n1400 click 540 454\n')
         self.assertFalse(report['picker_open'])
-        self.assertEqual(report['world_id'], 'pack6')
+        self.assertEqual(report['world_id'], 'packg')
 
     def test_world_open_close_settles_and_keeps_textures_bounded(self):
         signatures = set()
@@ -451,9 +699,9 @@ class WorldPreview(unittest.TestCase):
 
     def test_board_touch_and_picker_cancel(self):
         options = self.gallery_options()
-        for pack, x, direction in [('crystal', 240, 'Left'), ('room', 455, 'Up')]:
+        for pack, x in [('crystal', 240), ('room', 455)]:
             self.ui.write_text(f'schema=1\nworld={pack}\nanimations=0\nmenu_music=1\n')
-            events = f'200 click {x} 115\n500 click 144 110\n800 key {direction}\n'
+            events = f'200 click {x} 115\n500 click 144 110\n700 click 455 160\n900 key Left\n'
             report, _ = self.preview(*options, script=events)
             self.assertTrue(report['picker_open'])
             self.assertEqual(report['picker_focus'], 0)

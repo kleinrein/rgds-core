@@ -217,6 +217,17 @@ class PlayRuntimeTests(unittest.TestCase):
             for name in ("Game.chd", "Game.cue", "Game.m3u", "Game.zip"):
                 self.assertEqual(play_options.system_of(self.root / "roms" / folder / name), "dc", (folder, name))
 
+    def test_a_saturn_disc_goes_by_its_folder(self):
+        roms = self.root / "roms"
+        for folder in ("saturn", "Saturn", "Sega Saturn", "SS"):
+            for name in ("Game.chd", "Game.cue", "Game.m3u", "Game.iso", "Game.ccd", "Game.mds", "Game.zip"):
+                self.assertEqual(play_options.system_of(roms / folder / name), "saturn", (folder, name))
+        self.assertEqual(play_options.system_of(roms / "psx" / "Game.chd"), "psx")
+        self.assertEqual(play_options.system_of(roms / "Game.iso"), "psp")
+        self.assertEqual(play_options.LIBRETRO_CORES["saturn"], "yabasanshiro")
+        self.assertEqual(play_options.FRAMES["saturn"], "saturn")
+        self.assertIn("saturn", play_options.FRAMES["tv-grey"].split(","))
+
     def test_mega_cd_pico_coleco_and_intellivision_go_by_their_folders(self):
         roms = self.root / "roms"
         for folder in ("segacd", "megacd", "Mega-CD", "Sega CD"):

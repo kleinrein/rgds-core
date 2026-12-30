@@ -15,7 +15,7 @@ Settings ticket settings bottom left 72 80 0 48 -10
 Placeholder ledger settings bottom left 72 80 -52 -8 14
 Confirm ledger settings bottom left 56 80 0 -54 0
 Timezone ledger clock bottom left 56 72 -52 -8 14
-System ledger settings bottom left 96 78 -52 -8 14
+System ledger system bottom left 96 78 -52 -8 14
 DeviceInfo ledger display bottom left 72 80 -52 -8 14
 Maintenance ledger update bottom left 72 80 -52 -8 14
 Startup ledger play bottom left 72 80 -52 -8 14
@@ -31,18 +31,18 @@ Appearance ledger palette bottom left 72 80 -52 -8 14
 
 # power
 Power ledger power bottom left 125 78 -52 -8 14
-BatteryHealth ledger power bottom left 125 80 -52 -8 14
+BatteryHealth ledger battery bottom left 125 80 -52 -8 14
 
 # sound
 Sound ticket sound bottom left 96 80 -68 8 18
 MenuSounds ledger music bottom left 125 80 -68 8 18
-Haptics ledger motion bottom left 125 80 -68 8 18
-Microphone ledger sound bottom left 125 80 -52 -8 14
+Haptics ledger vibrate bottom left 125 80 -68 8 18
+Microphone ledger microphone bottom left 125 80 -52 -8 14
 
 # control
-Controls ticket games bottom left 96 78 68 6 -22
-DSControls ledger games bottom left 125 80 -52 -8 14
-StickCalibration ledger games bottom left 125 80 -52 -8 14
+Controls ticket controls bottom left 96 78 68 6 -22
+DSControls ledger controls bottom left 125 80 -52 -8 14
+StickCalibration ledger controls bottom left 125 80 -52 -8 14
 
 # network
 Network ticket wifi top left 56 80 68 6 -22
@@ -70,12 +70,12 @@ GameSwitcher ticket games top left 72 72 86 0 -16
 Rewind ticket motion top left 72 72 86 0 -16
 Cheats ledger game top left 56 72 -52 -8 14
 GameInfo ledger game top left 56 80 -52 -8 14
-SaveGallery ticket files top left 72 72 68 6 -22
+SaveGallery ticket save top left 72 72 68 6 -22
 EmulatorOptions ledger settings top left 72 80 -52 -8 14
 Graphics ticket display top left 72 80 68 6 -22
 PlayGraphics ledger display top left 72 80 -52 -8 14
-ShaderPicker ledger display top left 72 80 -52 -8 14
-ApplyShader ticket display top left 72 80 0 -54 0
+ShaderPicker ledger shader top left 72 80 -52 -8 14
+ApplyShader ticket shader top left 72 80 0 -54 0
 KidMenu ticket games top left 72 80 68 6 -22
 
 # album
@@ -119,7 +119,7 @@ Home ticket globe bottom left 72 80 0 48 -10
 Videos ledger play bottom left 72 80 -52 -8 14
 
 # books
-Books ledger library bottom left 72 80 -52 -8 14
+Books ledger book bottom left 72 80 -52 -8 14
 
 # activity
 Activity ticket heart bottom left 72 80 68 6 -22

@@ -473,7 +473,7 @@ class ConnectivityUiTests(unittest.TestCase):
                     str(ROOT / 'build/host/rgds-launcher'), '--preview', '--settings', '--section', 'connectivity',
                     '--data',
                     str(folder), '--input-script',
-                    str(script), '--seconds', '2', '--cache-report',
+                    str(script), '--until-idle', '--seconds', '2', '--cache-report',
                     str(report)
                 ],
                 cwd=ROOT,

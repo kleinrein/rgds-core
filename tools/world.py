@@ -36,6 +36,33 @@ def create(name, source):
     print(dest)
 
 
+def check_icons(name, make_proof):
+    if __package__:
+        from . import world_icons
+    else:
+        import world_icons
+    packs = sorted(p.parent for p in WORLDS.glob('*/world.ini'))
+    selected = [WORLDS / name] if name else packs
+    if name and selected[0] not in packs:
+        raise SystemExit(f'No pack named {name}')
+    issues = world_icons.audit(packs)
+    for pack in selected:
+        print(pack.name, len(world_icons.required(pack)), 'icons')
+        for problem in issues[pack]:
+            print('  ', problem)
+        if make_proof:
+            target = ROOT / 'build/worlds' / pack.name / 'icons.png'
+            try:
+                world_icons.proof(pack, target)
+            except ModuleNotFoundError as error:
+                if error.name != 'PIL':
+                    raise
+                raise SystemExit('Install Pillow to render icon sheets.') from error
+            print(target)
+    if any(issues[pack] for pack in selected):
+        raise SystemExit('Replace missing, invalid or borrowed icons with artwork for this World.')
+
+
 def preview(name, pages):
     if not LAUNCHER.exists():
         raise SystemExit('Build the launcher with python3 tools/build.py host first.')
@@ -119,6 +146,9 @@ def main():
         p.name for p in WORLDS.iterdir() if re.fullmatch('[a-z0-9_-]{1,48}', p.name) and (p / 'world.ini').is_file()
     )
     new.add_argument('--base', choices=bases, default='crystal')
+    icons = commands.add_parser('icons', help='check artwork across installed Worlds')
+    icons.add_argument('id', nargs='?', type=pack_id)
+    icons.add_argument('--proof', action='store_true', help='render labelled icon sheets using Pillow')
     render = commands.add_parser('preview', help='verify the pack and write screenshots in build/worlds')
     render.add_argument('id', type=pack_id)
     render.add_argument('--page', action='append', choices=PAGES, help='repeat for multiple pages, defaults to all')
@@ -127,6 +157,8 @@ def main():
     args = parser.parse_args()
     if args.action == 'new':
         create(args.id, args.base)
+    elif args.action == 'icons':
+        check_icons(args.id, args.proof)
     elif args.action == 'unlock':
         unlock_preview(args.id)
     else:

@@ -7,6 +7,7 @@ void App::keyboard_screen(SDL_Renderer* r, int y) {
     const bool romm = files_setup.kind == "romm";
     settings_header(r, y,
                     game_keyboard()                                        ? "Enter text"
+                    : edit_field == 21                                     ? "Tile name"
                     : edit_field == 8 || edit_field == 9                   ? "Profile name"
                     : edit_field == 10                                     ? "DS name"
                     : edit_field == 7                                      ? "Your name"

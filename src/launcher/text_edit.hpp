@@ -20,6 +20,7 @@ void App::begin_edit(int field) {
                   : field == 12            ? (achievements_name.empty() ? achievements_user : achievements_name)
                   : field == 3             ? artwork_match
                   : field == 14            ? files_edit_seed
+                  : field == 21            ? locale.text(category_title(home_selected))
                                            : "";
     key_row = 1;
     key_col = 1;
@@ -105,6 +106,17 @@ void App::finish_edit(bool commit) {
     }
     if (edit_field >= 14 && edit_field <= 19) { // Files: Rename, New folder and adding a network place
         files_edited(commit);
+        return;
+    }
+    if (edit_field == 21) { // Home: a tile's name
+        auto name = profile_clean_name(edit_buffer);
+        edit_buffer.clear();
+        s.StopTextInput();
+        settings.page = Page::Library;
+        if (commit) {
+            home_renamed(name);
+        }
+        dirty = true;
         return;
     }
     if (edit_field >= 8 && edit_field <= 10) {

@@ -32,7 +32,7 @@ class VisualOptionsTests(unittest.TestCase):
                 str(self.root / 'data'), '--preferences',
                 str(self.prefs), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(path), '--seconds',
+                str(path), '--until-idle', '--seconds',
                 str(seconds), '--screenshot',
                 str(bmp), *extra
             ],

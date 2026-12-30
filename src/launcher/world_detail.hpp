@@ -7,7 +7,7 @@ void App::detail_surface(SDL_Renderer* r, SDL_Rect b, bool focused, World::MenuV
     const auto [x, y, w, h] = b;
     const auto face = focused ? "focus" : "panel", edge = focused ? "accent" : "line";
     const int right = x + w, bottom = y + h;
-    if (style == M::Grid) {
+    if (style == M::Grid || (style == M::Pearl && world().breeze)) {
         return world_case(r, b, focused, false);
     }
     const int radius = style == M::Reef || style == M::Splash                            ? std::min(28, h / 2)
@@ -368,6 +368,10 @@ SDL_Rect App::wall_face(SDL_Renderer* r, SDL_Rect b, bool selected, bool cover, 
         art = {x + 2 * u + 1, y + u, s - 3 * u - 1, s - 3 * u};
         break;
     case M::Pearl:
+        if (world().breeze) {
+            world_case(r, {x, y, s, s}, selected, false);
+            break;
+        }
         rect(r, x, bottom - u / 2 - 1, s, u / 2 + 1, selected ? "accent" : "muted");
         art.h -= u / 2;
         break;

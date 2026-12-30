@@ -1,0 +1,128 @@
+Smooth pacing: no false frame skips, no spinning threads
+
+- The frame skipper measured against exactly 60 frames a second, so a panel at 59.5 Hz lost a drawn frame every second
+  at full speed. It now follows how far the game is behind, and forgets a little of it each frame.
+- It also spun until the next frame was due. The frontend already paces.
+- The sound thread spun a CPU while it waited for the SH-2s, the rotation thread while it waited for the next frame.
+- Frame skipping stayed off for good after the first fast forward.
+
+diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
+index 06a507a..ada1381 100644
+--- a/yabause/src/libretro/libretro.c
++++ b/yabause/src/libretro/libretro.c
+@@ -1609,8 +1609,12 @@ void retro_run(void)
+          PERCore->Init();
+    }
+ 
+-   if (environ_cb(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &fastforward) && fastforward)
++   /* RG DS: only when it changes, and back on afterwards (upstream left it off after the first fast forward) */
++   static bool was_fast = false;
++   environ_cb(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &fastforward);
++   if (fastforward != was_fast)
+    {
++      was_fast = fastforward;
+       if (g_frame_skip == 1 && !fastforward)
+          EnableAutoFrameSkip();
+       else
+diff --git a/yabause/src/scsp.c b/yabause/src/scsp.c
+index 552bed6..5883b40 100644
+--- a/yabause/src/scsp.c
++++ b/yabause/src/scsp.c
+@@ -5527,10 +5527,13 @@ void ScspAsynMainCpuTime( void * p ){
+     u64 m68k_done_counter = 0;
+     u64 m68k_integer_part = 0;
+     u64 m68k_cycle = 0;
++    int waited = 0;
+     do {
+       m68k_integer_part = getM68KCounter() >> SCSP_FRACTIONAL_BITS;
+       m68k_cycle = m68k_integer_part - pre_m68k_cycle;
+       if (thread_running == 0) break;
++      /* RG DS: this spun a whole CPU at priority -20 whenever the SH-2s were the slower side */
++      if (m68k_cycle == 0 && ++waited > 64) YabThreadUSleep(50);
+     } while (m68k_cycle == 0);
+ 
+     m68k_inc += m68k_cycle;
+diff --git a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
+index acdb4e3..09e2731 100644
+--- a/yabause/src/vdp2.cpp
++++ b/yabause/src/vdp2.cpp
+@@ -1080,8 +1080,6 @@ void vdp2VBlankOUT(void) {
+   static int previous_skipped = 0;
+   static u64 curticks = 0;
+   static u64 diffticks = 0;
+-  static u32 framecount = 0;
+-  static u64 onesecondticks = 0;
+   static VideoInterface_struct * saved = NULL;
+   int isrender = 0;
+ #if PROFILE_RENDERING
+@@ -1250,39 +1248,30 @@ void vdp2VBlankOUT(void) {
+    //when in frame advance, disable frame skipping
+    else if (autoframeskipenab && FrameAdvanceVariable == 0)
+    {
+-      framecount++;
+-
+-      if (framecount > (yabsys.IsPal ? 50 : 60))
++      /* RG DS: how far the game is behind the clock, a little of it forgotten each frame. The frontend paces on panels
++       * of 59.2 to 60.3 Hz; counted against an exact 60, that alone lost a frame a second. Nothing waits here: the
++       * frontend keeps the time. */
++      static s64 behind = 0;
++      const s64 frame = (s64)yabsys.OneFrameTime;
++      curticks = YabauseGetTicks();
++      diffticks = curticks - lastticks;
++      lastticks = curticks;
++      if ((s64)diffticks > frame * 15)
++         behind = 0; /* a pause, not a slow frame */
++      else
+       {
+-         framecount = 1;
+-         onesecondticks = 0;
++         behind += (s64)diffticks - frame;
++         behind -= behind / 50;
++         if (behind < -frame)
++            behind = -frame;
++         if (behind > frame * 4)
++            behind = frame * 4;
+       }
+-
+-      curticks = YabauseGetTicks();
+-      diffticks = curticks-lastticks;
+-
+-      if ((onesecondticks+diffticks) > ((yabsys.OneFrameTime * (u64)framecount) + (yabsys.OneFrameTime / 2)) &&
+-          framesskipped < 9)
++      if (behind > frame && framesskipped < 9)
+       {
+-         // Skip the next frame
+          skipnextframe = 1;
+-
+-         // How many frames should we skip?
+          framestoskip = 1;
+-      }else if ((onesecondticks+diffticks) < ((yabsys.OneFrameTime * (u64)framecount) - (yabsys.OneFrameTime / 2)))
+-      {
+-         // Check to see if we need to limit speed at all
+-         for (;;)
+-         {
+-            curticks = YabauseGetTicks();
+-            diffticks = curticks-lastticks;
+-            if ((onesecondticks+diffticks) >= (yabsys.OneFrameTime * (u64)framecount))
+-               break;
+-         }
+       }
+-
+-      onesecondticks += diffticks;
+-      lastticks = curticks;
+    }
+    VdpUnLockVram();
+ #if PROFILE_RENDERING
+diff --git a/yabause/src/vidogl.c b/yabause/src/vidogl.c
+index cf450a0..f4e0819 100644
+--- a/yabause/src/vidogl.c
++++ b/yabause/src/vidogl.c
+@@ -3556,7 +3556,7 @@ void Vdp2DrawRotationThread(void * p) {
+     curret_rbg->vdp2_sync_flg = RBG_FINIESED;
+     YGL_THREAD_DEBUG("Vdp2DrawRotationThread end %d,%08X\n", curret_rbg->vdp2_sync_flg, curret_rbg->texture.textdata);
+     YabThreadUnLock(g_rotate_mtx);
+-    while (curret_rbg->vdp2_sync_flg == RBG_FINIESED && Vdp2DrawRotationThread_running) YabThreadYield();
++    while (curret_rbg->vdp2_sync_flg == RBG_FINIESED && Vdp2DrawRotationThread_running) YabThreadUSleep(100);
+     YGL_THREAD_DEBUG("Vdp2DrawRotationThread out %d\n", curret_rbg->vdp2_sync_flg);
+ 
+   }

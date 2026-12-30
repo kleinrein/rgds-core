@@ -13,6 +13,11 @@ void App::home_bar_settle() {
 
 void App::home_bar_activate(int button) {
     home_bar_focus = -1;
+    if (world_visible() && world().breeze && button >= 5) {
+        home_selected = button == 5 ? album_tile() : button == 6 ? pictochat_tile : 2; // on Home or not
+        open_category();
+        return;
+    }
     if (button == 4 && world_visible()) {
         toy_start();
         return;
@@ -37,6 +42,34 @@ void App::home_bar_activate(int button) {
 
 bool App::home_column_move(int code) {
     home_bar_settle();
+    if (world_visible() && world().breeze && (home_bar_focus >= 0 || code == 8)) {
+        const int previous = home_bar_focus;
+        auto buttons = breeze_shortcuts();
+        if (code == 9) {
+            home_bar_focus = -1;
+        } else if (home_bar_focus < 0) {
+            home_bar_focus = buttons.front().button;
+        } else if (code == 0 || code == 1) {
+            auto it =
+                std::find_if(buttons.begin(), buttons.end(), [&](const auto& b) { return b.button == home_bar_focus; });
+            const int pos = int(it - buttons.begin()) + (code == 0 ? -1 : 1);
+            home_bar_focus = buttons[size_t(std::clamp(pos, 0, int(buttons.size()) - 1))].button;
+        }
+        if (previous != home_bar_focus) {
+            selected_at = s.GetTicks();
+            breeze_motion.previous = home_selected;
+            breeze_motion.previous_bar = previous;
+            if (breeze_motion.distance && breeze_motion.offset(selected_at)) {
+                // Finish the existing glide without restarting it for toolbar input.
+                breeze_motion.previous_bar = home_bar_focus;
+            } else {
+                breeze_motion.distance = 0;
+                breeze_motion.began = selected_at;
+            }
+        }
+        dirty = true;
+        return true;
+    }
     if (home_bar_focus >= 0) {
         if (code == 8) {
             home_bar_focus = -1;
@@ -90,12 +123,19 @@ bool App::home_column_move(int code) {
             break;
         }
     }
+    if (world_visible() && world().breeze && code == 9) {
+        return true;
+    }
     if (code == 9 && row == last_row) {
         home_bar_focus = 0;
         dirty = true;
         return true;
     }
     const SDL_Rect here = boxes[size_t(row)][size_t(column)];
+    const bool edge = (code == 0 && column == 0) || (code == 1 && column + 1 == int(rows[size_t(row)].size()));
+    if (edge && home_turn(code == 0 ? -1 : 1, here)) {
+        return true;
+    }
     if (code == 8 || code == 9) {
         const int target = std::clamp(row + (code == 8 ? -1 : 1), 0, last_row);
         const auto& line = boxes[size_t(target)];
@@ -129,49 +169,91 @@ bool App::home_column_move(int code) {
         column = best;
     } else if (code == 0 || code == 1) {
         const int count = int(rows[size_t(row)].size());
+        const int previous = column;
         const int next = column + (code == 0 ? -1 : 1);
         column = world_visible() && world().finish == World::Finish::LCD ? (next + count) % count
                                                                          : std::clamp(next, 0, count - 1);
+        if (world_visible() && world().breeze && column != previous) {
+            breeze_motion.select(previous, column, count, home_selected, -1, s.GetTicks());
+        }
         // Only a place in the app dock is worth keeping; in the two-tile rows the side says it all.
         const auto& b = boxes[size_t(row)][size_t(column)];
         home_column_memory = row == last_row || world_visible() ? b.x + b.w / 2 : -1;
     } else {
         return false;
     }
-    if (world_visible() && world().finish == World::Finish::LCD && (code == 0 || code == 1) &&
-        home_selected != rows[size_t(row)][size_t(column)]) {
+    if (world_visible() && !world().breeze && world().finish == World::Finish::LCD &&
+        (code == 0 || code == 1) && home_selected != rows[size_t(row)][size_t(column)]) {
         pearl_shift = code == 0 ? -136 : 136;
         pearl_at = s.GetTicks();
     }
-    select_navigation(rows[size_t(row)][size_t(column)], false);
+    select_tile(rows[size_t(row)][size_t(column)], false);
     return true;
 }
 
 void App::home_column_touch(int x, int y) {
     const bool pearl = world_visible() && world().finish == World::Finish::LCD;
-    if (pearl && world().home_view == World::HomeView::Rows && point_in({192, 315, 256, 69}, x, y)) {
+    const auto tiles = home_column_tiles();
+    const bool breeze = pearl && world().breeze;
+    if (breeze) {
+        const bool left = x < 36 && !tiles.empty() && tiles.front().box.x < 0;
+        const bool right = x >= 604 && !tiles.empty() && tiles.back().box.x + tiles.back().box.w > 640;
+        if (y >= 186 && y < 304 && (left || right)) {
+            home_bar_focus = -1;
+            home_column_move(left ? 0 : 1);
+            return;
+        }
+        for (const auto& item : breeze_shortcuts()) {
+            if (point_in(item.box, x, y)) {
+                return home_bar_activate(item.button);
+            }
+        }
+        if (y >= 420) {
+            if (home_bar_focus >= 0) {
+                return home_bar_activate(home_bar_focus);
+            }
+            home_bar_focus = -1;
+            if (x < 232) {
+                home_selected = 0; // The Settings shortcut works even when its tile is hidden.
+            }
+            open_category();
+            return;
+        }
+    }
+    if (pearl && !breeze && world().home_view == World::HomeView::Rows && point_in({192, 315, 256, 69}, x, y)) {
         home_bar_focus = -1;
         open_category();
         return;
     }
-    for (const auto& tile : home_column_tiles()) {
+    for (const auto& tile : tiles) {
         if (tile.contains(x, y)) {
             if (world_visible() && world().browse_covers() && tile.index != home_selected) {
                 pearl_shift = x > 320 ? 70 : -70;
                 pearl_at = s.GetTicks();
-                select_navigation(tile.index, false);
+                select_tile(tile.index, false);
                 return;
             }
             if (pearl && tile.index != home_selected) {
-                pearl_shift = tile.box.x - 260;
-                pearl_at = s.GetTicks();
-                select_navigation(tile.index, false);
+                if (breeze) {
+                    const auto at = std::find_if(tiles.begin(), tiles.end(),
+                                                 [&](const auto& t) { return t.index == home_selected; });
+                    const int from = at == tiles.end() ? 0 : int(at - tiles.begin());
+                    breeze_motion.select(from, int(&tile - tiles.data()), int(tiles.size()), home_selected,
+                                         home_bar_focus, s.GetTicks());
+                } else {
+                    pearl_shift = tile.box.x + tile.box.w / 2 - 320;
+                    pearl_at = s.GetTicks();
+                }
+                select_tile(tile.index, false);
                 return;
             }
-            select_navigation(tile.index, false);
+            select_tile(tile.index, false);
             open_category();
             return;
         }
+    }
+    if (breeze) {
+        return;
     }
     if (profiles.enabled() && point_in(home_bar_chip, x, y)) {
         return home_bar_activate(3);
@@ -191,7 +273,19 @@ void App::home_column_touch(int x, int y) {
 }
 
 void App::home_column_bottom(SDL_Renderer* r, int y) {
-    const auto tiles = home_column_tiles();
+    if (lite_home()) {
+        return lite_panel(r, y, true);
+    }
+    if (world_visible() && world().breeze) {
+        return breeze_home(r, y, true);
+    }
+    auto tiles = home_column_tiles();
+    if (preferences.animations && home_page_at && s.GetTicks() - home_page_at < 220) { // the next page slides in
+        const double left = 1 - (s.GetTicks() - home_page_at) / 220.;
+        for (auto& tile : tiles) {
+            tile.box.x += int(home_page_shift * left * left * left);
+        }
+    }
     if (world_visible() && world().home_view == World::HomeView::Rows && world().finish == World::Finish::LCD) {
         const auto title = home_selected == last_played_tile && summary_ready && summary.groups[0].last_game
                                ? summary.groups[0].last_title
@@ -203,8 +297,10 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
             rect(r, 307 + i, y + 105 + i, 26 - i * 2, 1, "panel");
         }
         for (size_t i = 0; i < tiles.size(); ++i) {
-            const int x = 320 + (2 * int(i) + 1 - int(tiles.size())) * 13;
-            round_rect(r, x - 10, y + 281, 20, 13, 3, tiles[i].index == home_selected ? "accent" : "line");
+            const int half = std::min(13, 300 / int(tiles.size())), wide = std::max(3, 2 * half - 6);
+            const int x = 320 + (2 * int(i) + 1 - int(tiles.size())) * half;
+            round_rect(r, x - wide / 2, y + 281, wide, 13, std::min(3, wide / 2),
+                       tiles[i].index == home_selected ? "accent" : "line");
         }
         if (world().dark_lcd() && home_bar_focus < 0) {
             round_rect(r, 192, y + 315, 256, 69, 8, "accent");
@@ -235,26 +331,30 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
             alpha_round(r, bx, by + 3, b.w, b.h, card_radius, shadow_colour(), preferences.dark ? 60 : 20);
             glossy_pill(r, bx, by + sink, b.w, b.h, card_radius, theme.at("panel"), pressed ? 1 : 0,
                         false); // the brackets mark it
-            if (tile.index == last_played_tile) {
+            if (tile.index == last_played_tile && b.w >= 200) {
                 const auto& group = summary.groups[0];
                 if (summary_ready && group.last_game) {
                     game_icon(r, *group.last_game, bx + 16, by + 8 + sink, 64);
-                    label(r, "Last played", bx + 96, by + 12 + sink, 14, "muted", 480);
-                    raw_label(r, group.last_title, bx + 96, by + 34 + sink, 24, "ink", 480);
+                    label(r, category_title(tile.index), bx + 96, by + 12 + sink, 14, "muted", b.w - 120);
+                    raw_label(r, group.last_title, bx + 96, by + 34 + sink, 24, "ink", b.w - 120);
                 } else {
                     round_rect(r, bx + 16, by + 8 + sink, 64, 64, well_radius, "slot");
                     ui_icon(r, SettingsIcon::Cartridge, bx + 48, by + 40 + sink, 32, "muted");
                     label(r, summary_ready ? "Nothing played yet" : "Preparing…", bx + 96, by + 18 + sink, 22, "muted",
-                          480);
+                          b.w - 120);
                     if (summary_ready) {
-                        label(r, "Your last game will appear here", bx + 96, by + 48 + sink, 14, "muted", 480);
+                        label(r, "Your last game will appear here", bx + 96, by + 48 + sink, 14, "muted", b.w - 120);
                     }
                 }
             } else if (b.w < 200) {
                 // The app dock: the icon over its name, both centred, one size for every app.
                 const std::string title = locale.text(category_title(tile.index));
                 const int icon = 42;
-                category_icon(r, tile.index, bx + (b.w - icon) / 2, by + 29 - icon / 2 + sink, icon);
+                if (tile.index == last_played_tile && summary_ready && summary.groups[0].last_game) {
+                    game_icon(r, *summary.groups[0].last_game, bx + (b.w - icon) / 2, by + 29 - icon / 2 + sink, icon);
+                } else {
+                    category_icon(r, tile.index, bx + (b.w - icon) / 2, by + 29 - icon / 2 + sink, icon);
+                }
                 const int size = label_width(title, 16, false) <= b.w - 12 ? 16 : 14;
                 const int width = std::min(label_width(title, size, false), b.w - 12);
                 raw_label(r, title, bx + (b.w - width) / 2, centred_label_y(title, size, by + 64 + sink), size, "ink",
@@ -262,14 +362,10 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
             } else {
                 const std::string title = locale.text(category_title(tile.index));
                 category_icon(r, tile.index, bx + 16, by + (b.h - 48) / 2 + sink, 48);
-                raw_label(r, title, bx + 80, centred_label_y(title, 22, by + b.h / 2 + sink - 9), 22, "ink", b.w - 92);
-                // The wide tiles are the collections and Settings.
-                std::string note = locale.text("Theme, sound and Wi-Fi");
-                if (tile.index >= 1 && tile.index <= 3) {
-                    const auto& g = summary.groups[tile.index - 1];
-                    note = summary_ready ? locale.text(std::to_string(g.games) + (g.games == 1 ? " game" : " games"))
-                                         : "…";
-                }
+                const std::string note = home_note(tile.index); // what is in it, where there is something to say
+                const int size = label_width(title, 22, false) > b.w - 92 ? 18 : 22;
+                raw_label(r, title, bx + 80, centred_label_y(title, size, by + b.h / 2 + sink - (note.empty() ? 0 : 9)),
+                          size, "ink", b.w - 92);
                 raw_label(r, note, bx + 80, by + b.h / 2 + 8 + sink, 14, "muted", b.w - 96);
             }
             if (selected) {
@@ -354,6 +450,7 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
     } else if (!world_visible() || !world_icon(r, "globe", 289, y + 413, 62)) {
         brand(r, 296, y + 420, 48);
     }
+    home_page_dots(r, y);
     // An update waiting: a small accent glass badge on the mark, like a DSi notice.
     if (update_stage() != UpdateStage::None) {
         const int bx = 332, by = y + 413;
@@ -367,6 +464,12 @@ void App::home_column_bottom(SDL_Renderer* r, int y) {
 }
 
 void App::home_column_top(SDL_Renderer* r, int y) {
+    if (lite_home()) {
+        return lite_panel(r, y, false);
+    }
+    if (world_visible() && world().breeze) {
+        return breeze_home(r, y, false);
+    }
     if (world_stage() && world().finish != World::Finish::LCD && media.ready(r, world().scene)) {
         if (banner_shown()) {
             update_banner(r, y + 402);
@@ -523,4 +626,659 @@ void App::home_column_top(SDL_Renderer* r, int y) {
         const int w = std::min(600, label_width(line, 16, false));
         raw_label(r, line, 320 - w / 2, y + 432, 16, "muted", 600);
     }
+}
+
+// Keep the icon positions, touch targets and focus order in sync as optional shortcuts appear.
+std::vector<App::BreezeShortcut> App::breeze_shortcuts() {
+    std::vector<BreezeShortcut> items;
+    auto add = [&](int id, const char* icon, const char* title) {
+        items.push_back({id, icon, locale.text(title), {}});
+    };
+    add(0, "display", "Display");
+    add(5, "album", "Album");
+    add(7, "heart", "Favourites");
+    if (!pictochat_hidden()) {
+        add(6, "chat", "Chat");
+    }
+    if (profiles.enabled()) {
+        add(3, "profile", "Profiles");
+    }
+    if (update_stage() != UpdateStage::None) {
+        add(1, "update", "Update");
+    }
+    add(4, "grid", world().activity_name());
+    add(2, "clock", "Statistics");
+    const int count = int(items.size());
+    // Fixed end groups keep the display and utility controls in place as shortcuts appear.
+    auto edge = [count](int i) {
+        return i == 0 ? 0 : i >= count - 2 ? 640 - (count - i) * 76 : 96 + 392 * (i - 1) / (count - 3);
+    };
+    for (int i = 0; i < count; ++i) {
+        items[size_t(i)].box = {edge(i), 0, edge(i + 1) - edge(i), 68};
+    }
+    return items;
+}
+
+// All upper-screen composites share one target. Each caller restores its own renderer target.
+bool App::breeze_begin_canvas(SDL_Renderer* r) {
+    if (!breeze_canvas) {
+        breeze_canvas =
+            s.CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, breeze_side, breeze_side);
+        if (breeze_canvas) {
+            s.SetTextureBlendMode(breeze_canvas, SDL_BLENDMODE_BLEND);
+        }
+    }
+    if (!breeze_canvas || s.SetRenderTarget(r, breeze_canvas) != 0) {
+        return false;
+    }
+    s.SetRenderDrawColor(r, 0, 0, 0, 0);
+    s.RenderClear(r);
+    return true;
+}
+
+// An orbit of prints behind the Album wordmark. Draw the front print last.
+void App::breeze_photos(SDL_Renderer* r, int cy, double time, double reveal) {
+    auto previous = s.GetRenderTarget(r);
+    std::array<double, 3> phases{time * .82, time * .82 + 2.0943951, time * .82 + 4.1887902};
+    std::array<int, 3> order{0, 1, 2};
+    std::sort(order.begin(), order.end(), [&](int a, int b) { return std::cos(phases[a]) < std::cos(phases[b]); });
+    constexpr Color sky[] = {{85, 175, 225}, {243, 152, 103}, {114, 119, 190}};
+    for (int i : order) {
+        if (!breeze_begin_canvas(r)) {
+            return;
+        }
+        fill_round(r, 3, 26, 248, 208, 5, {104, 110, 125});
+        fill_round(r, 3, 22, 248, 208, 5, {253, 251, 245});
+        tint_rect(r, 14, 33, 226, 168, sky[i]);
+        fill_round(r, 45 + i * 60, 57, 46, 46, 23, {255, 240, 184});
+        for (int x = 0; x < 226; x += 2) {
+            const int h = 52 + int(29 * std::cos(x * .031 + i));
+            tint_rect(r, 14 + x, 201 - h, 2, h, {91, 157, 146});
+            const int hill = 32 + int(16 * std::sin(x * .024 + i));
+            tint_rect(r, 14 + x, 201 - hill, 2, hill, {71, 126, 100});
+        }
+        s.SetRenderTarget(r, previous);
+        const double a = phases[i];
+        const int side = std::max(1, int((151 + 26 * std::cos(a)) * reveal));
+        SDL_Rect dst{320 + int(86 * std::sin(a) * reveal) - side / 2, cy + int(84 * std::cos(a) * reveal) - side / 2,
+                     side, side};
+        s.SetTextureColorMod(breeze_canvas, 255, 255, 255);
+        s.RenderCopyEx(r, breeze_canvas, nullptr, &dst, 23 * std::sin(a), nullptr, SDL_FLIP_NONE);
+    }
+}
+
+// The leftmost toolbar control is the counterpart of HOME Menu Settings.
+// Keep the five cubes independent of the selected profile and update state.
+void App::breeze_tools(SDL_Renderer* r, int y, double time, double reveal) {
+    const char* faces[] = {"heart", "chat", "grid", "clock", "album"};
+    std::array<int, 5> order{0, 1, 2, 3, 4};
+    std::array<BreezeOrbit, 5> cubes{};
+    for (int i : order) {
+        cubes[i] = BreezeOrbit::at(i, time);
+    }
+    std::sort(order.begin(), order.end(), [&](int a, int b) { return cubes[a].z < cubes[b].z; });
+    for (int i : order) {
+        auto art = world().icons.find(faces[i]);
+        if (art == world().icons.end()) {
+            continue;
+        }
+        const auto& pose = cubes[i];
+        const int side = std::max(1, int(std::lround(pose.size * reveal)));
+        const int cx = 320 + int(std::lround(pose.x * reveal));
+        const int top = y + int(std::lround(pose.y)) - side / 2;
+        const double a = std::fmod(pose.angle + 6.28318530718, 1.570796326795);
+        const int left = int(std::lround(side * std::cos(a)));
+        const int right = int(std::lround(side * std::sin(a)));
+        int x = cx - (left + right) / 2;
+        for (int w : {left, right}) {
+            if (w > 0) {
+                const int border = w / 10;
+                const int radius = std::min(w / 3, 8);
+                alpha_round(r, x, top, w, side, radius, {238, 246, 255}, int(120 * reveal));
+                if (w > 6 && side > 6) {
+                    alpha_round(r, x + 2, top + 2, w - 4, side - 4, std::max(0, radius - 2), {255, 255, 255},
+                                int(65 * reveal));
+                }
+                media.rotate_art(r, art->second, {x + border, top + side / 10, w - 2 * border, side - 2 * (side / 10)},
+                                 0., Uint8((135 + 120 * w / side) * reveal));
+                x += w;
+            }
+        }
+    }
+}
+
+// The back is unprinted. The title artwork belongs on the front only.
+void App::breeze_cartridge(SDL_Renderer* r, const Game& game, int x, int y, double time, Uint8 opacity) {
+    const double a = breeze_cartridge_angle(time);
+    const double face = std::cos(a), scale = .68 + .32 * opacity / 255.;
+    const int h = int(164 * scale), w = std::max(1, int(std::lround(204 * scale * std::abs(face))));
+    const int depth = int(std::lround(20 * scale * std::sin(a))) * (face < 0 ? -1 : 1);
+    const int left = x - w / 2 + depth / 2, top = y - h / 2;
+    const int radius = std::min(w / 3, 13);
+    alpha_round(r, std::min(left, left - depth), top, w + std::abs(depth), h, radius, {57, 62, 136}, opacity);
+    alpha_round(r, left, top, w, h, radius, face < 0 ? Color{161, 171, 225} : Color{92, 102, 196}, opacity);
+    if (face <= .04) {
+        return;
+    }
+    const int inset = std::max(1, w / 11);
+    SDL_Rect label{left + inset, top + 20, w - inset * 2, h - 40};
+    alpha_round(r, label.x, label.y, label.w, label.h, std::min(4, label.w / 3), {35, 42, 81}, opacity);
+    auto previous = s.GetRenderTarget(r);
+    if (breeze_begin_canvas(r)) {
+        bool printed = false;
+        for (const char* file : game_icon_pictures) {
+            const auto path = folder_for_game(game) / file;
+            if (media.ready(r, path) && media.draw(r, path, {0, 0, breeze_side, breeze_side}, false)) {
+                printed = true;
+                break;
+            }
+        }
+        if (!printed) {
+            game_icon(r, game, 44, 44, 166);
+        }
+        s.SetRenderTarget(r, previous);
+        s.SetTextureColorMod(breeze_canvas, 255, 255, 255);
+        s.SetTextureAlphaMod(breeze_canvas, opacity);
+        s.RenderCopyEx(r, breeze_canvas, nullptr, &label, 0, nullptr, SDL_FLIP_NONE);
+        s.SetTextureAlphaMod(breeze_canvas, 255);
+    }
+}
+
+void App::breeze_badge(SDL_Renderer* r, int bar, const char* icon, int x, int top, int size, double time,
+                       Uint8 opacity) {
+    const auto art = world().icons.find(icon);
+    if (art == world().icons.end() || !preferences.animations) {
+        world_icon(r, icon, x, top, size, opacity);
+        return;
+    }
+    const double t = std::max(0., time - .28);
+    const double turn = t * .62831853;
+    auto draw = [&](int dx, int dy, int d, double roll) {
+        media.rotate_art(r, art->second, {x + (size - d) / 2 + dx, top + (size - d) / 2 + dy, d, d}, roll, opacity);
+    };
+    switch (bar) {
+    case 1: // Update: arrow lifts, then settles
+        draw(0, -int(19 * std::pow(std::max(0., std::sin(t * 3.1)), 2)), size, 0);
+        break;
+    case 2: // Statistics: progress columns behind the dial
+        for (int i = 0; i < 7; ++i) {
+            const int h = int((36 + 23 * std::sin(t * 2.4 - i * .84)) * opacity / 255);
+            alpha_round(r, x - 44 + 36 * i, top + size - h, 15, h, 6, theme.at("accent"), opacity * 2 / 3);
+        }
+        media.turn_icon(r, art->second, x, top, size, turn, opacity);
+        break;
+    case 3: // Profiles: exchange the two portraits in depth order
+        for (int layer : {-1, 1}) {
+            const int side = layer * (std::cos(turn) < 0 ? -1 : 1);
+            const int d = int(size * (.78 + .16 * side * std::cos(turn)));
+            draw(int(69 * side * std::sin(turn)), int(9 * side * std::sin(turn * 2)), d, 0);
+        }
+        break;
+    case 4: { // Tile Shift: a quarter turn with a pause between moves
+        const double step = t / 1.36;
+        const double u = std::min(1., (step - std::floor(step)) * 2.4);
+        draw(0, 0, size - int(16 * std::sin(u * 3.14159265)), 90 * (std::floor(step) + u * u * (3 - 2 * u)));
+        break;
+    }
+    case 5: { // Album: fan out the prints, then flash.
+        const double flash = std::max(0., 1 - std::abs(std::fmod(t, 3.8) - 1.24) * 7);
+        const double fan = std::sin(turn) * std::sin(turn);
+        draw(-int(38 * fan), 0, size - 12, -19 * fan);
+        draw(int(24 * fan), 0, size - int(6 * flash), 7 * fan);
+        alpha_round(r, x + 5 + int(24 * fan), top + 5, size - 10, size - 10, 26, {255, 255, 255}, int(180 * flash));
+        break;
+    }
+    case 6: // Chat: travelling reply dots
+        draw(0, int(4 * std::sin(4 * t)), size, -4 * std::sin(t * 2));
+        for (int i = 0; i < 3; ++i) {
+            const int hop = int(11 * std::max(0., std::sin(t * 5 - i * .8)));
+            alpha_round(r, x + size + 9 + i * 17, top + size / 2 - hop, 11, 11, 5, theme.at("accent"), opacity);
+        }
+        break;
+    default: // Both routes to Favourites show the same turning folder.
+        media.turn_icon(r, art->second, x, top, size, turn, opacity);
+        break;
+    }
+}
+
+// Pinned games don't ship a HOME scene. Derive a repeatable choreography from
+// the game's identity, independent of pin order, nickname or theme variation.
+void App::breeze_game(SDL_Renderer* r, const Game& game, int x, int top, int size, double time, Uint8 opacity) {
+    request_icon(r, game);
+    const auto name = game.path.filename().string();
+    const auto track = world().game_tracks.find(name);
+    if (track == world().game_tracks.end() && game.system == "gba") {
+        return breeze_cartridge(r, game, x + size / 2, top + size / 2, time, opacity);
+    }
+    auto previous = s.GetRenderTarget(r);
+    if (!preferences.animations || !breeze_begin_canvas(r)) {
+        game_icon(r, game, x, top, size);
+        return;
+    }
+    game_icon(r, game, 0, 0, breeze_side);
+    s.SetRenderTarget(r, previous);
+    const auto pose = track == world().game_tracks.end() ? BreezeGame::at(name, time) : track->second.at(time);
+    const int h = int(size * pose.scale), w = int(h * std::cos(pose.yaw));
+    SDL_Rect dst{x + (size - w) / 2 + int(pose.x), top + (size - h) / 2 + int(pose.y), w, h};
+    s.SetTextureAlphaMod(breeze_canvas, opacity);
+    s.SetTextureColorMod(breeze_canvas, 103, 126, 151);
+    const int depth = int(12 * std::sin(pose.yaw));
+    for (int i = depth; i; i += i < 0 ? 1 : -1) {
+        SDL_Rect rim = dst;
+        rim.x -= i;
+        s.RenderCopyEx(r, breeze_canvas, nullptr, &rim, pose.roll, nullptr, SDL_FLIP_NONE);
+    }
+    s.SetTextureColorMod(breeze_canvas, 255, 255, 255);
+    s.RenderCopyEx(r, breeze_canvas, nullptr, &dst, pose.roll, nullptr, SDL_FLIP_NONE);
+    s.SetTextureAlphaMod(breeze_canvas, 255);
+}
+
+// First light the disc in its own plane. Project the composite once, so the
+// highlight, transparent hub and grooves all narrow to the same rim.
+void App::breeze_disc(SDL_Renderer* r, int cy, double time, double reveal) {
+    const auto pose = BreezeDisc::at(time);
+    const double face = std::abs(pose.ratio);
+    const int radius = std::max(1, int(std::lround(136 * reveal)));
+    const int half = std::max(1, int(std::lround(radius * face)));
+    cy += int(std::lround(pose.lift * reveal));
+    SDL_Rect dst{320 - radius, cy - half, radius * 2, half * 2};
+    const auto& art = world().icons;
+    if (!preferences.rich_icons || !art.count("disc")) {
+        return;
+    }
+    constexpr int side = breeze_side;
+    SDL_Texture* previous = s.GetRenderTarget(r);
+    if (!breeze_begin_canvas(r)) {
+        media.rotate_art(r, art.at("disc"), dst, pose.roll);
+        return;
+    }
+    world_icon(r, "disc", 0, 0, side);
+    if (pose.strength > .01 && art.count("reflection")) {
+        constexpr double rad = 3.141592653589793 / 180.;
+        const double a = (pose.glint - pose.roll) * rad;
+        const double shine = std::atan2(std::sin(a), face * std::cos(a)) / rad;
+        // The bright lobe of the material starts 27 degrees above horizontal.
+        media.rotate_art(r, art.at("reflection"), {0, 0, side, side}, shine + 27 + (pose.ratio < 0 ? 180 : 0),
+                         Uint8(std::lround(255 * pose.strength)));
+    }
+    s.SetRenderTarget(r, previous);
+    const int depth = int(std::lround(4 * reveal * (1 - face)));
+    const double angle = pose.roll * .01745329252;
+    for (int i = depth; i > 0; --i) {
+        SDL_Rect rim = dst;
+        rim.x += int(std::lround(i * std::sin(angle)));
+        rim.y -= int(std::lround(i * std::cos(angle)));
+        const Uint8 light = i == depth ? 96 : 214;
+        s.SetTextureColorMod(breeze_canvas, light, light, light);
+        s.RenderCopyEx(r, breeze_canvas, nullptr, &rim, pose.roll, nullptr, SDL_FLIP_NONE);
+    }
+    const Uint8 light = Uint8(101 + 154 * std::min(1., face * 2.7));
+    s.SetTextureColorMod(breeze_canvas, light, light, light);
+    s.RenderCopyEx(r, breeze_canvas, nullptr, &dst, pose.roll, nullptr, SDL_FLIP_NONE);
+}
+
+void App::breeze_instrument(SDL_Renderer* r, int cy, size_t tile, double time, double reveal) {
+    const Color silver{171, 188, 204}, dark{41, 58, 74}, ice{229, 244, 251};
+    constexpr double tau = 6.28318530718;
+    auto dot = [&](double x, double y, double radius, Color ink) {
+        const int d = int(std::lround(radius * reveal));
+        if (d > 0) {
+            fill_round(r, 320 + int(std::lround(x * reveal)) - d, cy + int(std::lround(y * reveal)) - d, 2 * d, 2 * d,
+                       d, ink);
+        }
+    };
+    if (tile == 3) {
+        dot(0, 0, 122, dark);
+        dot(0, -2, 119, silver);
+        dot(0, 0, 111, ice);
+        dot(0, 0, 107, {62, 101, 134});
+        for (int i = 0; i < 60; i++) {
+            const double a = i * tau / 60;
+            dot(96 * std::sin(a), -96 * std::cos(a), i % 5 ? 1.7 : 4, ice);
+        }
+        auto hand = [&](double a, int length, int width, Color ink) {
+            for (int i = -8; i <= length; i += 2) {
+                dot(i * std::sin(a), -i * std::cos(a), width, ink);
+            }
+        };
+        hand(-1.1 - time * .065, 66, 5, ice);
+        hand(.47 - time * .78, 88, 3, {100, 238, 253});
+        dot(0, 0, 9, silver);
+    } else {
+        auto gear = [&](int x, int y, int teeth, double a) {
+            const double radius = teeth * 6.;
+            for (int i = 0; i < teeth; i++) {
+                const double theta = a + i * tau / teeth;
+                dot(x + radius * std::cos(theta), y + radius * std::sin(theta), 14, dark);
+                dot(x + radius * std::cos(theta), y - 3 + radius * std::sin(theta), 12, silver);
+            }
+            dot(x, y, radius, dark);
+            dot(x, y - 3, radius - 2, silver);
+            dot(x, y, radius - 11, dark);
+            for (int i = 0; i < 6; i++) {
+                const double theta = a + i * tau / 6;
+                for (int k = 0; k < radius - 8; k += 6) {
+                    dot(x + k * std::cos(theta), y + k * std::sin(theta), 8, silver);
+                }
+            }
+            dot(x, y, 21, ice);
+            dot(x, y, 12, dark);
+        };
+        gear(-32, -30, 14, .32 * time);
+        gear(71, 67, 9, -.32 * time * 14 / 9 + .32);
+    }
+}
+
+void App::breeze_banner(SDL_Renderer* r, int y, size_t tile, const std::string& title, double reveal, double time) {
+    const Color accent = album_at(tile)                     ? Color{224, 128, 14}
+                         : store_at(tile)                   ? Color{51, 148, 78}
+                         : pictochat_at(tile)               ? Color{0, 146, 175}
+                         : music_at(tile) || media_at(tile) ? Color{37, 137, 193}
+                         : tile == last_played_tile         ? Color{223, 105, 14}
+                         : tile == 1                        ? Color{0, 139, 156}
+                         : tile == 3                        ? Color{0, 121, 216}
+                                                            : Color{65, 114, 170};
+    const int cy = y + 247;
+    if (tile == last_played_tile || music_at(tile) || media_at(tile)) {
+        if (tile != last_played_tile) {
+            for (int i = -7; i <= 7; ++i) {
+                const int h = int(reveal * (31 + 24 * std::sin(time * (4 + .14 * i) + i * 1.24)));
+                if (h > 0) {
+                    alpha_round(r, 314 + int(i * 22 * reveal), cy - h, 12, h * 2, 6, accent, 120);
+                }
+            }
+        }
+        breeze_disc(r, cy, time, reveal);
+    } else if (album_at(tile)) {
+        breeze_photos(r, cy, time, reveal);
+    } else if (pictochat_at(tile) || store_at(tile)) {
+        const int side = std::max(1, int(224 * reveal));
+        const bool chat = pictochat_at(tile);
+        const auto art = world().icons.find(chat ? "chat" : "apps");
+        if (art != world().icons.end()) {
+            const double turn = std::max(0., time - .28) * .62831853;
+            const double hop = std::max(0., std::sin(time * 3.2));
+            if (chat) {
+                for (int i : {-1, 1}) {
+                    const int d = side * 2 / 3;
+                    const int lift = int(side * (.21 * i + .065 * std::sin(time * 3.4 + i)));
+                    media.turn_icon(r, art->second, 320 - d / 2 + i * side / 4, cy - d / 2 + lift, d,
+                                    .54 * std::sin(2 * turn + i), 255);
+                }
+            } else {
+                media.turn_icon(r, art->second, 320 - side / 2, cy - side / 2 - int(22 * hop * hop), side, turn, 255);
+            }
+        }
+    } else if (tile == 1) {
+        const int radius = std::max(1, int(std::lround(124 * reveal)));
+        const auto grid = world().icons.find("meridians");
+        if (world_icon(r, "orb", 320 - radius, cy - radius, radius * 2) && grid != world().icons.end()) {
+            media.rotate_art(r, grid->second, {320 - radius, cy - radius, radius * 2, radius * 2},
+                             -23 + 12 * std::sin(time * .72));
+        }
+    } else {
+        breeze_instrument(r, cy, tile, time, reveal);
+    }
+    // Keep the type rasterized at stable sizes throughout the short reveal.
+    if (reveal < .46) {
+        return;
+    }
+    auto lettering = [&](const std::string& text, int x, int center, int size, int w, Color ink) {
+        const int top = centred_label_y(text, size, center);
+        raw_label_colour(r, text, x + 2, top + 5, size, {31, 38, 48}, w);
+        for (int dx : {-3, 0, 3}) {
+            for (int dy : {-3, 0, 3}) {
+                if (dx || dy) {
+                    raw_label_colour(r, text, x + dx, top + dy, size, {255, 255, 255}, w);
+                }
+            }
+        }
+        raw_label_colour(r, text, x, top, size, ink, w);
+        raw_label_colour(r, text, x + 1, top, size, ink, w);
+    };
+    int size = 84;
+    while (size > 32 && label_width(title, size, false) > 460) {
+        size -= 4;
+    }
+    const int w = std::min(460, label_width(title, size, false));
+    const int left = 320 - (w + 106) / 2;
+    const int offset = int((1 - reveal) * 68);
+    lettering("RG DS", left - offset, cy - 52, 54, 208, blend(accent, {20, 40, 65}, 24));
+    lettering(title, left + offset, cy + 24, size, w, accent);
+    if (tile == last_played_tile && summary_ready && summary.groups[0].last_game) {
+        game_icon(r, *summary.groups[0].last_game, left + w + 14 + offset, cy - 49, 98);
+    } else {
+        category_icon(r, tile, left + w + 14 + offset, cy - 49, 98);
+    }
+}
+
+void App::breeze_home(SDL_Renderer* r, int y, bool lower) {
+    auto centered = [&](const std::string& title, int x, int cy, int size, int max_width) {
+        const int w = std::min(max_width, label_width(title, size, false));
+        raw_label(r, title, x - w / 2, centred_label_y(title, size, y + cy), size, "ink", w);
+    };
+    const auto items = breeze_shortcuts();
+    const auto tiles = world_tiles(breeze_frame);
+    const auto active =
+        std::find_if(tiles.begin(), tiles.end(), [&](const auto& t) { return t.index == home_selected; });
+    const int index = active == tiles.end() ? 0 : int(active - tiles.begin());
+    const int count = std::max(1, int(tiles.size()));
+    const int cursor = BreezeMotion::center(index - breeze_motion.window(index, count), count);
+    const bool moving = preferences.animations && breeze_motion.offset(breeze_frame) && home_bar_focus < 0;
+    const unsigned age = preferences.animations ? breeze_motion.age(breeze_frame) : 1000;
+    // Bottom text changes as the strip stops. The previous upper banner then shrinks away.
+    const bool outgoing = moving || (!lower && age < 80);
+    const bool valid = outgoing && std::any_of(tiles.begin(), tiles.end(),
+                                               [&](const auto& t) { return t.index == breeze_motion.previous; });
+    const size_t shown = valid ? breeze_motion.previous : home_selected;
+    const int bar = valid ? breeze_motion.previous_bar : home_bar_focus;
+    const bool resume = shown == last_played_tile && summary_ready && summary.groups[0].last_game;
+    auto title = resume ? summary.groups[0].last_title : locale.text(category_title(shown));
+    const char* shortcut = nullptr;
+    for (const auto& item : items) {
+        if (item.button == bar) {
+            title = item.title;
+            shortcut = item.icon;
+        }
+    }
+    const double pulse = preferences.animations ? std::cos(world_frame * .00628318530718) : 0.;
+    const bool night = world().night;
+    const Color shade = night ? Color{2, 8, 19} : Color{65, 98, 146};
+    const Color white{255, 255, 255}, panel = theme.at("panel"), edge = theme.at("line");
+    auto strip = [&](int x, int top, int width, int height, bool pressed) {
+        const Color base = pressed ? theme.at("focus") : night ? Color{7, 8, 10} : panel;
+        const Color end = blend(base, edge, pressed || night ? 9 : 28);
+        for (int i = 0; i < 16; ++i) {
+            const int start = i * height / 16, stop = (i + 1) * height / 16;
+            tint_rect(r, x, y + top + start, width, stop - start, blend(base, end, i * 100 / 15));
+        }
+        alpha_round(r, x, y + top, width, 2, 0, white, night ? 34 : 210);
+        alpha_round(r, x, y + top + 2, width, height / 2 - 2, 0, white, night ? 10 : 58);
+    };
+    if (!lower) {
+        const auto touch = world_response();
+        // Real banners have a variable load gap. Keep it short and deterministic for local icons.
+        const unsigned delay = home_bar_focus < 0 ? 330 : 135;
+        const double reveal =
+            outgoing ? 1. - std::min(1., age / 80.) : std::clamp((double(age) - delay) / 100., 0., 1.);
+        const auto subject = std::make_pair(shown, bar);
+        if (reveal == 0) {
+            breeze_subject.reset();
+        } else if (breeze_subject != subject) {
+            breeze_subject = subject;
+            breeze_started = breeze_frame;
+        }
+        const double time = preferences.animations ? (breeze_frame - breeze_started) * .001 : 0.;
+        // Favourites keeps the star and caption of the reference folder. The other
+        // built-ins use full banners, even when reached from a custom Home list.
+        if (shortcut && bar == 0 && reveal > 0) {
+            breeze_tools(r, y, time, reveal);
+        } else if (!shortcut && shown < home_count && shown != 2 && reveal > 0) {
+            breeze_banner(r, y, shown, title, reveal, time);
+        } else if (reveal > 0) {
+            const int size = int(std::lround((world().icon_size + touch.grow) * (.68 + .32 * reveal)));
+            const int x = world().icon_x - size / 2 + touch.dx;
+            const int top = y + world().icon_y - size / 2 + touch.dy;
+            const Uint8 opacity = Uint8(std::lround(255 * reveal));
+            if (shortcut || (shown == 2 && preferences.rich_icons)) {
+                breeze_badge(r, bar, shortcut ? shortcut : "heart", x, top, size, time, opacity);
+            } else if (const auto game = home_game(shown)) {
+                breeze_game(r, *game, x, top, size, time, opacity);
+            } else {
+                category_icon(r, shown, x, top + int(world().drift * std::sin(time * 1.7)), size, opacity);
+            }
+            const auto pin = shortcut ? nullptr : home_pin(shown);
+            if (reveal > .5 && pin && pin->system == "gba" && pin->target.rfind("game:", 0) == 0) {
+                const int width = std::clamp(label_width(title, 25, false) + 138, 336, 572);
+                const int left = 320 - width / 2;
+                alpha_round(r, left, y + 285, width, 94, 9, edge, 168);
+                alpha_round(r, left + 2, y + 287, width - 4, 90, 8, panel, 236);
+                alpha_round(r, left + 3, y + 288, 96, 88, 7, shade, night ? 120 : 65);
+                centered("GBA", left + 51, 332, 24, 86);
+                centered(title, 369, 332, 25, width - 122);
+            } else if (reveal > .5) {
+                world_caption(r, y, title);
+            }
+        }
+        if (banner_shown()) {
+            update_banner(r, y + 402);
+        } else if (!library_ready) {
+            centered(locale.text("Preparing your cartridges…"), 320, 434, 20, 600);
+        } else if (!nearby_home_row(r, y, s.GetTicks())) {
+            const int pitch = std::min(15, 420 / count), width = 32 + int(tiles.size()) * pitch;
+            if (!night) {
+                alpha_round(r, -20, y + 430, width + 30, 76, 22, shade, 26);
+                alpha_round(r, -20, y + 432, width + 28, 76, 21, panel, 188);
+            }
+            for (size_t i = 0; i < tiles.size(); ++i) {
+                const bool current = tiles[i].index == shown;
+                const int d = current ? 12 : std::min(8, pitch);
+                round_rect(r, 22 + int(i) * pitch - d / 2, y + 456 - d / 2, d, d, d / 2, current ? "accent" : "line");
+            }
+            if (!night) {
+                alpha_round(r, 476, y + 430, 192, 76, 22, shade, 26);
+                alpha_round(r, 478, y + 432, 192, 76, 21, panel, 188);
+            }
+            key_hints(r, 559, y + 456, {{"A", "Open"}}, 0, 22, 148);
+        }
+        return;
+    }
+
+    strip(0, 0, 640, 68, false);
+    rect(r, 0, y + 67, 640, 2, "line");
+    for (const auto& group : {SDL_Rect{-18, y, 114, 60}, SDL_Rect{488, y, 170, 60}}) {
+        alpha_round(r, group.x, group.y + 2, group.w, group.h, 16, edge, 148);
+        const Color face = night ? Color{20, 21, 24} : panel;
+        fill_round(r, group.x, group.y, group.w, group.h, 16, face);
+        tint_rect(r, group.x, group.y, group.w, 16, face);
+    }
+    rect(r, 564, y, 1, 56, "slot");
+    for (const auto& item : items) {
+        if (item.button == home_bar_focus) {
+            const int half = 37 + int(std::lround(pulse));
+            world_icon(r, "cursor", item.box.x + item.box.w / 2 - half, y + 33 - half, 2 * half);
+        }
+    }
+    for (const auto& item : items) {
+        const auto b = item.box;
+        const int cx = b.x + b.w / 2;
+        const bool down = pointer_down && point_in(b, down_x, down_y) && point_in(b, contact_x, contact_y);
+        if (down && item.button != home_bar_focus) {
+            round_rect(r, b.x + 3, y + 2, b.w - 6, 63, 12, "accent");
+            round_rect(r, b.x + 6, y + 5, b.w - 12, 57, 9, "focus");
+        }
+        // Use the same artwork as Home and Settings, including the optional profile and update buttons.
+        const int half = item.button == home_bar_focus ? 27 + int(std::lround(2 * world_pop())) : 25;
+        const int cy = y + (down ? 37 : 33);
+        if (!world_icon(r, item.icon, cx - half, cy - half, 2 * half)) {
+            world_icon(r, std::string("bar-") + item.icon, cx - 33, cy - 33, 66);
+        }
+    }
+
+    const bool left = !tiles.empty() && tiles.front().box.x < 0;
+    const bool right = !tiles.empty() && tiles.back().box.x + tiles.back().box.w > 640;
+    // The small track follows the visible three-slot window, including partial steps.
+    if (count > 3) {
+        const int span = 624 * 3 / count;
+        const int slide = moving ? breeze_motion.offset(breeze_frame) : 0;
+        const int pos = breeze_motion.window(index, count) * BreezeMotion::pitch - slide;
+        const int x = 8 + std::clamp(pos * 624 / (count * BreezeMotion::pitch), 0, 624 - span);
+        alpha_round(r, x, y + 69, span, 5, 2, theme.at("accent"), moving ? 224 : 108);
+    }
+    // The caption stays within the panel while its stem points at the active slot.
+    const int start = std::clamp(tiles.empty() ? 20 : tiles.front().box.x - 62, -28, 20);
+    const int end = std::clamp(tiles.empty() ? 620 : tiles.back().box.x + BreezeMotion::tile + 62, 620, 668);
+    alpha_round(r, start, y + 77, end - start, 345, 24, edge, night ? 94 : 118);
+    alpha_round(r, start + 2, y + 79, end - start - 4, 341, 22, night ? Color{17, 18, 22} : theme.at("slot"),
+                night ? 255 : 170);
+    alpha_round(r, start + 3, y + 81, end - start - 6, 337, 20, shade, night ? 95 : 23);
+    if (home_bar_focus < 0) {
+        const int cx = std::clamp(cursor, 304, 336);
+        for (int i = 8; i > 0; --i) {
+            alpha_round(r, cx - 256 - i, y + 104 - i, 512 + i * 2, 118 + i * 2, 16 + i, shade, night ? 13 : 6);
+        }
+        rect(r, cursor - 2, y + 216, 4, 39, "panel");
+        triangle(r, cursor, y + 241, 12, 12, "panel", false);
+        round_rect(r, cx - 256, y + 98, 512, 120, 18, "panel");
+        alpha_round(r, cx - 255, y + 99, 510, 118, 17, white, night ? 22 : 130);
+        alpha_round(r, cx - 254, y + 101, 508, 116, 16, panel, 235);
+        centered(title, cx, 158, 32, 478);
+    }
+    for (const auto& tile : tiles) {
+        world_tile(r, y, tile);
+    }
+    if (home_bar_focus < 0) {
+        const SDL_Rect slot{cursor - 70, 252, 140, 140};
+        const bool pressed = pointer_down && point_in(slot, down_x, down_y) && point_in(slot, contact_x, contact_y);
+        const int half = 88 + int(std::lround(3 * pulse)) - (pressed ? 3 : 0);
+        if (!world_icon(r, "cursor", cursor - half, y + BreezeMotion::row - half, 2 * half)) {
+            chat_brackets(r, slot.x, y + slot.y, slot.w, slot.h, theme.at("accent"), 5);
+        }
+    }
+    for (int side : {-1, 1}) {
+        if (side < 0 ? !left : !right) {
+            continue;
+        }
+        const int slide = moving ? breeze_motion.offset(breeze_frame) : 0;
+        if (side * slide < 0 && (side < 0 ? breeze_motion.first == 1 : breeze_motion.first == count - 4)) {
+            continue; // Reveal the newly available arrow once the strip lands.
+        }
+        const int cx = 320 + side * 304;
+        const bool down = pointer_down && point_in({cx - 18, 186, 36, 118}, contact_x, contact_y);
+        const int x = side < 0 ? -43 : 608;
+        alpha_round(r, x - 2, y + 184, 79, 122, 39, shade, 75);
+        alpha_round(r, x, y + 186, 75, 118, 37, down ? theme.at("focus") : panel, down ? 255 : 243);
+        for (int i = -11; i <= 11; ++i) {
+            const int w = 12 - std::abs(i);
+            rect(r, cx + (side < 0 ? 4 - w : -4), y + 245 + i, w, 1, "accent");
+        }
+    }
+    rect(r, 0, y + 419, 640, 1, "line");
+    if (home_bar_focus >= 0) {
+        const bool down = pointer_down && down_y >= 420 && contact_y >= 420;
+        strip(0, 420, 640, 60, down);
+        alpha_round(r, 2, y + 422, 636, 74, 13, edge, 110);
+        alpha_round(r, 4, y + 424, 632, 72, 11, down ? theme.at("focus") : panel, 245);
+        alpha_round(r, 6, y + 425, 628, 24, 9, white, night ? 10 : 120);
+        for (const auto& item : items) {
+            if (item.button == home_bar_focus) {
+                centered(item.title, 320, down ? 452 : 450, 32, 600);
+            }
+        }
+        return;
+    }
+    for (int i : {0, 1}) {
+        const SDL_Rect b{i ? 232 : 0, 420, i ? 408 : 232, 60};
+        const bool down = pointer_down && point_in(b, down_x, down_y) && point_in(b, contact_x, contact_y);
+        strip(b.x, b.y, b.w, b.h, down);
+        alpha_round(r, b.x + 1, y + 422, b.w - 2, 74, 13, edge, 102);
+        alpha_round(r, b.x + 3, y + 424, b.w - 6, 72, 11,
+                    down    ? theme.at("focus")
+                    : night ? Color{6, 7, 9}
+                            : panel,
+                    243);
+        alpha_round(r, b.x + 5, y + 425, b.w - 10, 24, 9, white, night ? 10 : 120);
+        centered(locale.text(i ? "Open" : "Settings"), b.x + b.w / 2, down ? 452 : 450, 32, b.w - 24);
+    }
+    rect(r, 231, y + 420, 2, 60, "line");
 }

@@ -242,6 +242,8 @@ std::string missing_bios(const std::string& system, const std::string& system_di
     static const Need needs[] = {
         {"coleco", "ColecoVision", {{"colecovision.rom", "coleco.rom", "os7.u2"}}, ""},
         {"intellivision", "Intellivision", {{"exec.bin"}, {"grom.bin"}}, ""},
+        // YabaSanshiro's own replacement BIOS is for debugging only, and the core refuses a game without a real one.
+        {"saturn", "Saturn", {{"saturn_bios.bin", "sega_101.bin", "mpr-17933.bin"}}, ""},
     };
     for (const Need& need : needs) {
         if (system != need.system) {
@@ -322,6 +324,7 @@ public:
                 {"zxnext", {".nex"}},
                 {"psp", {".iso", ".cso", ".pbp", ".chd"}},
                 {"dc", {".m3u", ".gdi", ".cdi", ".chd", ".cue"}},
+                {"saturn", {".m3u", ".cue", ".ccd", ".mds", ".chd", ".iso"}},
                 {"gw", {".mgw"}}};
             const auto found = games.find(system);
             if (found == games.end()) {
@@ -721,6 +724,19 @@ public:
                           {"reicast_show_vmu_screen_settings", "disabled"},
                           {"reicast_lightgun1_crosshair", "disabled"}};
         }
+        // The Saturn (YabaSanshiro) in its own resolution on the ARM64 SH-2 recompiler, a frame left undrawn when the
+        // game falls behind. The 4 MB RAM cartridge is always in: the fighting games that need it find it, the others
+        // ignore it. The rotating backgrounds are drawn by the core's own thread, not a compute shader (GLES 3.1).
+        if (system == "saturn") {
+            variables_ = {{"yabasanshiro_sh2coretype", "dynarec"},
+                          {"yabasanshiro_frameskip", "enabled"},
+                          {"yabasanshiro_force_hle_bios", "disabled"},
+                          {"yabasanshiro_addon_cart", "4M_extended_ram"},
+                          {"yabasanshiro_resolution_mode", "original"},
+                          {"yabasanshiro_rbg_resolution_mode", "original"},
+                          {"yabasanshiro_rbg_use_compute_shader", "disabled"},
+                          {"yabasanshiro_polygon_mode", "perspective_correction"}};
+        }
         // RGDS_PLAY_CORE_OPTIONS="key=value;key=value": options over the player's own, for trying a core's settings.
         if (const char* extra = std::getenv("RGDS_PLAY_CORE_OPTIONS")) {
             std::string list = extra;
@@ -982,6 +998,11 @@ public:
             if (!pending_state_.empty()) {
                 // ARMSX2 has no machine to load into for its first frames, and then a refused state is refused for good.
                 const bool waits = system_ == "ps2" && !retro_serialize_size_() && frames_ < 1800;
+                // The disc first: closing the tray resets the drive, which the state then puts back as it was.
+                if (pending_disk_ >= 0 && pending_disk_ != disk_index()) {
+                    set_disk(pending_disk_);
+                }
+                pending_disk_ = -1;
                 if (waits) {
                 } else if (retro_unserialize_(pending_state_.data(), pending_state_.size())) {
                     std::fprintf(stderr, "play: state loaded at frame %llu\n", (unsigned long long)frames_ + 1);
@@ -1218,6 +1239,7 @@ public:
         }
         if (loaded_ && hw_.context_type != RETRO_HW_CONTEXT_NONE && !fbo_ && !gpu_failed_) {
             pending_state_ = in; // the auto-load comes before the first frame makes the context
+            pending_disk_ = system_ == "saturn" ? disk : -1;
             return true;
         }
         if (loaded_ && system_ == "c64" && !frames_) {
@@ -1239,6 +1261,9 @@ public:
             if (before.empty() || !retro_serialize_(before.data(), before.size())) {
                 before.clear();
             }
+        }
+        if (system_ == "saturn" && disk >= 0 && disk != disk_index()) {
+            on_gpu([&] { return set_disk(disk), true; }); // before the state, as in run_frame
         }
         const bool ok = on_gpu([&] { return retro_unserialize_(in.data(), in.size()); });
         if (ok && !before.empty() && zx_at_prompt()) {
@@ -2056,6 +2081,12 @@ private:
         if (g_active->system_ == "n64") {
             b = (b & ~(A | B | X | Y | L | L2)) | (b & A ? B : 0) | (b & B ? Y : 0) | (b & L ? L2 : 0) |
                 (b & L2 ? L : 0);
+        }
+        // Saturn: the pad's lower row is A, B, C and its upper one X, Y, Z. A and B are the handheld's lower and right
+        // buttons, X and Y the left and upper ones; the core reads C from L and Z from R, so they are turned round: C, the
+        // one games use most, is under the right hand. L2 and R2 are the pad's own shoulders.
+        if (g_active->system_ == "saturn") {
+            b = (b & ~(L | R)) | (b & R ? L : 0) | (b & L ? R : 0);
         }
         // Atari 2600: one fire button. Stella reads it from RetroPad B (joystick) and Y (paddle), so on a handheld
         // whose right-hand A is the natural thumb button, A, B, X and Y all fire; the shoulders stay the console's

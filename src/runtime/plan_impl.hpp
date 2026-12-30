@@ -1536,7 +1536,8 @@ inline Plan launch_plan(const std::string& core, const fs::path& app, const fs::
             env["XDG_CONFIG_HOME"] = env["HOME"];
         }
         // Threaded cores would inherit a single CPU for both emulation and rendering.
-        if (rgds_os() && system != "ps2" && system != "psp" && system != "n64" && system != "dc") {
+        if (rgds_os() && system != "ps2" && system != "psp" && system != "n64" && system != "dc" &&
+            system != "saturn") {
             if (!env_has(env, "RGDS_PLAY_CPU")) {
                 env["RGDS_PLAY_CPU"] = "3";
             }

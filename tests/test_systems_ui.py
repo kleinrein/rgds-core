@@ -59,7 +59,7 @@ class SystemsUITests(unittest.TestCase):
                 str(self.data), '--rom-dir',
                 str(self.nds), '--system-dir', 'gba=' + str(self.gba), '--input-script',
                 str(self.data / 'input'), '--state',
-                str(state), '--seconds',
+                str(state), '--until-idle', '--seconds',
                 str(seconds), '--cache-report',
                 str(self.data / 'report.json'), *extra
             ],
@@ -102,9 +102,7 @@ class SystemsUITests(unittest.TestCase):
         report = self.run_ui(search, show_systems=True, home=1, seconds=2)
         self.assertEqual(report['search_query'], 'alpha')
         self.assertEqual(report['filtered_games'], 1)
-        report = self.run_ui(
-            search + '1100 key B\n1300 key Right\n1500 key A\n', show_systems=True, home=1, seconds=3
-        )
+        report = self.run_ui(search + '1100 key B\n1300 key Right\n1500 key A\n', show_systems=True, home=1, seconds=3)
         self.assertFalse(report['systems_menu'])
         self.assertEqual(report['shown_system'], 'gba')
         self.assertFalse(report['discovery_active'])
@@ -118,7 +116,9 @@ class SystemsUITests(unittest.TestCase):
         report = self.run_ui(search + '1100 joy-down 8\n1130 joy-up 8\n', show_systems=True, home=1, seconds=2)
         self.assertEqual(report['search_query'], 'alpha')
         self.assertEqual(report['page'], PAGE_GAME_SWITCHER)
-        report = self.run_ui(search + '1100 joy-down 8\n1130 joy-up 8\n1400 key A\n', show_systems=True, home=1, seconds=3)
+        report = self.run_ui(
+            search + '1100 joy-down 8\n1130 joy-up 8\n1400 key A\n', show_systems=True, home=1, seconds=3
+        )
         self.assertIn('PREVIEW', report['status'])  # Beta, not a stop at the list still showing the search
         self.assertFalse(report['discovery_active'])
 

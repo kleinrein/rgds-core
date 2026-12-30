@@ -47,6 +47,9 @@ void App::battery_icon(SDL_Renderer* r, int y, int x) {
     }
     auto level = hardware.battery >= 0 && hardware.battery <= 15 && !hardware.charging ? Color{239, 129, 75}
                                                                                        : theme.at("accent");
+    if (world_visible() && world().breeze && hardware.battery > 15) {
+        level = {41, 187, 236};
+    }
     for (int i = 0; i < 4; i++) {
         tint_rect(r, x + 5 + i * 7, top + 5, 5, 10, i < bars ? level : blend(theme.at("slot"), theme.at("muted"), 16));
     }
@@ -195,8 +198,17 @@ void App::status_bar(SDL_Renderer* r, int y) {
     if (defer_status) {
         return;
     }
-    sheen(r, 0, y, 640, 48, "background", 24);
-    if (world_visible() && !world().glass) {
+    const bool breeze = world_visible() && world().breeze;
+    if (!breeze) {
+        sheen(r, 0, y, 640, 48, "background", 24);
+    }
+    if (breeze) {
+        if (world().night && preferences.background) {
+            tint_rect(r, 0, y, 640, 48, {54, 55, 59});
+        } else {
+            rect(r, 0, y, 640, 48, "background");
+        }
+    } else if (world_visible() && !world().glass) {
         rect(r, 0, y, 640, 48, "panel");
         rect(r, 0, y, 640, 3, "ink");
         for (int i = 0; i < 40; i++) {
@@ -210,10 +222,31 @@ void App::status_bar(SDL_Renderer* r, int y) {
         alpha_round(r, 0, y + 42, 640, 5, 0, {35, 188, 247}, 46);
         rect(r, 0, y + 47, 640, 1, "line");
     }
-    // Wi-Fi only shows while connected; the symbols after it close the gap.
     const bool wifi_on = device_status["wifi_connected"] == "1";
     const int slot = wifi_on ? 0 : 34;
-    if (!preferences.rich_icons) {
+    if (breeze) {
+        const Color rim = world().night ? Color{203, 227, 239} : Color{50, 126, 165};
+        const Color blue{31, 168, 237};
+        const auto signal = wifi_asset();
+        const int level = wifi_on && signal != "wifi-off" ? signal.back() - '0' : 0;
+        for (int i = 0; i < 3; ++i) {
+            const int h = 12 + i * 9, x = 5 + 11 * i;
+            fill_round(r, x, y + 37 - h, 10, h, 2, rim);
+            tint_rect(r, x + 2, y + 39 - h, 6, h - 4, i < level ? blue : theme.at("slot"));
+        }
+        const auto state = locale.text(wifi_on ? "Connected" : "Offline");
+        fill_round(r, 42, y + 5, 175, 34, 7, rim);
+        fill_round(r, 44, y + 7, 171, 30, 5, wifi_on ? blue : Color{82, 105, 129});
+        fill_round(r, 45, y + 8, 169, 14, 4, wifi_on ? Color{58, 182, 246} : Color{104, 127, 150});
+        const int w = std::min(160, label_width(state, 23, false));
+        raw_label_colour(r, state, 129 - w / 2, centred_label_y(state, 23, y + 22), 23, {255, 255, 255}, w);
+        if (!artwork_busy()) {
+            media.draw(r, status_asset(sound_asset()), {228, y + 7, 30, 30}, false);
+            if (bluetooth_on) {
+                media.draw(r, status_asset("bluetooth"), {260, y + 7, 30, 30}, false);
+            }
+        }
+    } else if (!preferences.rich_icons) {
         // The pixel style's own status symbols, at the same 24 px as its icons.
         draw_pixel_glyph(s, r, pixel_status_glyph(sound_asset()), 24, y + 24, 24, theme.at("ink"));
         if (wifi_on) {
@@ -235,7 +268,7 @@ void App::status_bar(SDL_Renderer* r, int y) {
     const int shift = (bluetooth_on ? 28 : 0) - slot;
     // Rendered at its drawn size; its capitals match the clock's (14 px),
     // centred on the bar's text line (y + 24) like the labels.
-    if (world_visible()) {
+    if (world_visible() && !breeze) {
         const auto area = world_area();
         const auto text = playing_world()                   ? std::string(world().activity_name())
                           : area.key == std::string("home") ? world().name
@@ -251,7 +284,7 @@ void App::status_bar(SDL_Renderer* r, int y) {
             rect(r, x, y + 12, 4, 24, "accent");
             raw_label(r, text, x + 11, centred_label_y(text, 17, y + 24), 17, "ink", 120);
         }
-    } else if (!preferences.rich_icons) {
+    } else if (!breeze && !preferences.rich_icons) {
         // The simple pixel style sets the name in its own dots, not from the rendered wordmark.
         const int dot = pixel_scale(20);
         color(r, "ink");
@@ -260,18 +293,19 @@ void App::status_bar(SDL_Renderer* r, int y) {
         pixel_dots(
             "RG DS CORE", word_x, word_y, dot, 12, [&](const SDL_Rect& p) { grid.fill(s, r, p); },
             [](unsigned, int, int) {});
-    } else {
+    } else if (!breeze) {
         media.draw(r, sharp_asset(preferences.dark ? "brand/status-dark.bmp" : "brand/status-light.bmp"),
                    {84 + shift, y + 13, 129, 22}, false);
     }
     if (artwork_busy()) {
-        artwork_loader(r, y, shift);
+        artwork_loader(r, y, breeze ? 0 : shift);
     }
     drawn_status_stamp = status_stamp();
     const auto& stamp = drawn_status_stamp;
     int right = hardware.battery >= 0 && system_preferences.battery_percent ? 494 : 550;
-    label(r, stamp, right - label_width(stamp, 20), status_label_y(stamp, 20, y), 20, "ink", right - 180);
-    int before_clock = right - label_width(stamp, 20) - 14;
+    const int font = breeze && !artwork_busy() && label_width(stamp, 24) < right - 310 ? 24 : 20;
+    label(r, stamp, right - label_width(stamp, font), status_label_y(stamp, font, y), font, "ink", right - 180);
+    int before_clock = right - label_width(stamp, font) - 14;
     if (music_badge_phase(s.GetTicks()) >= 0) {
         music_badge(r, y, before_clock);
         before_clock -= 30;
@@ -282,5 +316,7 @@ void App::status_bar(SDL_Renderer* r, int y) {
         auto percent = std::to_string(hardware.battery) + "%";
         label(r, percent, 554 - label_width(percent, 20), status_label_y(percent, 20, y), 20, "muted", 65);
     }
-    rect(r, 0, y + 47, 640, 1, "line");
+    if (!breeze) {
+        rect(r, 0, y + 47, 640, 1, "line");
+    }
 }

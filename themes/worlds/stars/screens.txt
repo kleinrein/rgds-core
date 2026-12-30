@@ -15,7 +15,7 @@ Settings island settings top center 82 80 32 -44 45
 Placeholder island settings top center 82 80 32 -44 45
 Confirm island settings top center 66 80 32 -44 45
 Timezone island clock top center 66 80 32 -44 45
-System island settings top center 118 80 32 -44 45
+System island system top center 118 80 32 -44 45
 DeviceInfo island display top center 82 80 32 -44 45
 Maintenance island update top center 82 80 32 -44 45
 Startup island play top center 82 80 32 -44 45
@@ -31,18 +31,18 @@ Appearance island palette top center 82 80 32 -44 45
 
 # power
 Power island power top center 120 80 32 -44 45
-BatteryHealth island power top center 120 80 32 -44 45
+BatteryHealth island battery top center 120 80 32 -44 45
 
 # sound
 Sound island sound top center 118 80 32 -44 45
 MenuSounds island music top center 120 80 32 -44 45
-Haptics island motion top center 120 80 32 -44 45
-Microphone island sound top center 120 80 32 -44 45
+Haptics island vibrate top center 120 80 32 -44 45
+Microphone island microphone top center 120 80 32 -44 45
 
 # control
-Controls island games top center 118 80 32 -44 45
-DSControls island games top center 120 80 32 -44 45
-StickCalibration island games top center 120 80 32 -44 45
+Controls island controls top center 118 80 32 -44 45
+DSControls island controls top center 120 80 32 -44 45
+StickCalibration island controls top center 120 80 32 -44 45
 
 # network
 Network island wifi top left 66 80 32 -44 45
@@ -70,12 +70,12 @@ GameSwitcher island games top center 82 80 32 -44 45
 Rewind island motion top center 82 80 32 -44 45
 Cheats island game top center 66 80 32 -44 45
 GameInfo island game top center 66 80 32 -44 45
-SaveGallery island files top center 82 80 32 -44 45
+SaveGallery island save top center 82 80 32 -44 45
 EmulatorOptions island settings top center 82 80 32 -44 45
 Graphics island display top center 82 80 32 -44 45
 PlayGraphics island display top center 82 80 32 -44 45
-ShaderPicker island display top center 82 80 32 -44 45
-ApplyShader island display top center 82 80 32 -44 45
+ShaderPicker island shader top center 82 80 32 -44 45
+ApplyShader island shader top center 82 80 32 -44 45
 KidMenu island games top center 82 80 32 -44 45
 
 # album
@@ -119,7 +119,7 @@ Home island globe top center 82 80 32 -44 45
 Videos island play top center 82 80 32 -44 45
 
 # books
-Books island library top center 82 80 32 -44 45
+Books island book top center 82 80 32 -44 45
 
 # activity
 Activity island heart top center 82 80 32 -44 45

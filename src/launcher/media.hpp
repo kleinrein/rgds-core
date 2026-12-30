@@ -210,6 +210,7 @@ class Media {
     // Cached misses are cheap entries; the byte budget bounds the textures.
     // A library zoom wall looks up a few hundred small entries (thumbnails and misses) at once.
     static constexpr size_t image_limit = 512, banner_limit = 256;
+    static constexpr int gallery_side = 288; // landscape scenes in CORE Worlds
     static constexpr int thumb_side = 112; // a wall thumbnail's longer side: ~50 KB instead of a full picture
     static constexpr uint64_t byte_limit = 16 * 1024 * 1024;
 
@@ -333,19 +334,21 @@ class Media {
 
     static std::string image_key(const fs::path& path, bool icon) { return (icon ? "icon:" : "art:") + path.string(); }
 
-    static std::string thumb_key(const fs::path& path) { return "thumb:" + path.string(); }
+    static std::string thumb_key(const fs::path& path, int side = thumb_side) {
+        return "thumb" + std::to_string(side) + ":" + path.string();
+    }
 
-    static std::string job_key(const fs::path& path, bool icon, bool thumb) {
-        return thumb ? thumb_key(path) : image_key(path, icon);
+    static std::string job_key(const fs::path& path, bool icon, int thumb) {
+        return thumb ? thumb_key(path, thumb) : image_key(path, icon);
     }
 
     // The picture shrunk to fit thumb_side, averaged over each target pixel's block of source pixels. Any BMP the
     // loader reads (1-4 bytes a pixel, palettes, masks) comes out RGBA32. Runs on the loader thread.
-    static SDL_Surface* shrink(Sdl& s, SDL_Surface* source) {
+    static SDL_Surface* shrink(Sdl& s, SDL_Surface* source, int side) {
         if (!source || source->w <= 0 || source->h <= 0) {
             return nullptr;
         }
-        const double scale = std::min(1.0, double(thumb_side) / std::max(source->w, source->h));
+        const double scale = std::min(1.0, double(side) / std::max(source->w, source->h));
         const int w = std::max(1, int(std::lround(source->w * scale))),
                   h = std::max(1, int(std::lround(source->h * scale)));
         SDL_Surface* out = s.CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
@@ -401,7 +404,8 @@ class Media {
     struct Job {
         LocalCover local;
         fs::path path;
-        bool icon = false, thumb = false;
+        bool icon = false;
+        int thumb = 0;
         std::vector<SDL_Renderer*> renderers;
         AssetStamp stamp;
         SDL_Surface* surface = nullptr;
@@ -448,7 +452,7 @@ class Media {
             }
         }
         if (job.thumb && job.surface) {
-            SDL_Surface* small = shrink(s, job.surface);
+            SDL_Surface* small = shrink(s, job.surface, job.thumb);
             s.FreeSurface(job.surface);
             job.surface = small;
         }
@@ -612,7 +616,7 @@ public:
     // or already on its way. Several renderers can share one decode.
     void request(SDL_Renderer* r, const fs::path& path, bool icon = false, bool urgent = false,
                  const Game* game = nullptr) {
-        request_job(r, path, icon, false, urgent, game);
+        request_job(r, path, icon, 0, urgent, game);
     }
 
     // Loaded or known missing: nothing more to wait for.
@@ -622,7 +626,7 @@ public:
 
     // A picture shrunk for a zoomed-out library wall (thumb_side), kept beside the full one.
     void request_thumb(SDL_Renderer* r, const fs::path& path, const Game* game = nullptr) {
-        request_job(r, path, false, true, false, game);
+        request_job(r, path, false, thumb_side, false, game);
     }
 
     bool thumb_ready(SDL_Renderer* r, const fs::path& path) const {
@@ -639,7 +643,15 @@ public:
         return draw_key(r, thumb_key(path), box, 255, false, radius);
     }
 
-    void request_job(SDL_Renderer* r, const fs::path& path, bool icon, bool thumb, bool urgent, const Game* game) {
+    void request_scene(SDL_Renderer* r, const fs::path& path) {
+        request_job(r, path, false, gallery_side, true, nullptr);
+    }
+
+    bool draw_scene(SDL_Renderer* r, const fs::path& path, SDL_Rect box, int radius) {
+        return draw_key(r, thumb_key(path, gallery_side), box, 255, true, radius);
+    }
+
+    void request_job(SDL_Renderer* r, const fs::path& path, bool icon, int thumb, bool urgent, const Game* game) {
         auto key = job_key(path, icon, thumb);
         if (images.count(std::make_pair(r, key))) {
             return;
@@ -793,6 +805,60 @@ public:
             }
         }
         return changed;
+    }
+
+    void rotate_art(SDL_Renderer* r, const fs::path& path, SDL_Rect dst, double degrees, Uint8 alpha = 255) {
+        counters.lookups++;
+        auto found = images.find(std::make_pair(r, image_key(path, false)));
+        if (found == images.end() || !found->second.texture) {
+            return;
+        }
+        counters.hits++;
+        auto& image = found->second;
+        image.used = ++clock;
+        s.SetTextureAlphaMod(image.texture, alpha);
+        s.RenderCopyEx(r, image.texture, nullptr, &dst, degrees, nullptr, SDL_FLIP_NONE);
+        s.SetTextureAlphaMod(image.texture, 255);
+    }
+
+    // Orthographic projection of a two-sided badge with a shaded rim. Reuse the
+    // warmed icon texture at every angle, including the narrow edge-on frames.
+    void turn_icon(SDL_Renderer* r, const fs::path& path, int x, int y, int size, double angle, Uint8 alpha) {
+        counters.lookups++;
+        auto found = images.find(std::make_pair(r, image_key(path, false)));
+        if (found == images.end() || !found->second.texture) {
+            return;
+        }
+        counters.hits++;
+        auto& image = found->second;
+        image.used = ++clock;
+        const double face = std::cos(angle);
+        const int width = std::max(2, int(std::lround(size * std::abs(face))));
+        const int depth = int(std::lround(size * .12 * std::sin(angle))) * (face < 0 ? -1 : 1);
+        const int center = x + (size - width) / 2;
+        const auto flip = face < 0 ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+        SDL_Rect dst{center - depth / 2, y, width, size};
+        s.SetTextureAlphaMod(image.texture, alpha);
+        if (depth) {
+            // Sample the blank rim, not the artwork. Repeating the full face
+            // painted a white band through the edge-on star and clock.
+            const int edge = std::max(0, image.w / 9);
+            const SDL_Rect sample{edge, 0, 1, image.h};
+            const int side = std::abs(depth);
+            SDL_Rect strip{dst.x, y, 1, size};
+            for (int i = 0; i < side; ++i) {
+                strip.x = depth > 0 ? dst.x + i : dst.x + width - 1 - i;
+                const Uint8 light = Uint8(132 + 70 * std::sin(3.14159265 * i / side));
+                s.SetTextureColorMod(image.texture, light, light, light);
+                s.RenderCopyEx(r, image.texture, &sample, &strip, 0, nullptr, SDL_FLIP_NONE);
+            }
+            dst.x += depth;
+        }
+        const Uint8 light = Uint8(175 + 80 * std::abs(face));
+        s.SetTextureColorMod(image.texture, light, light, light);
+        s.RenderCopyEx(r, image.texture, nullptr, &dst, 0, nullptr, flip);
+        s.SetTextureColorMod(image.texture, 255, 255, 255);
+        s.SetTextureAlphaMod(image.texture, 255);
     }
 
     SDL_Rect fitted_box(SDL_Renderer* r, const fs::path& path, SDL_Rect box) const {

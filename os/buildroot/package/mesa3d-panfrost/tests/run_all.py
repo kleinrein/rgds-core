@@ -12,10 +12,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = (
     'ubo_push_uploads.py', 'ubo_push_late_start.py', 'bifrost_late_opts.py', 'buffer_ranges.py',
-    'tiler_sparse_passes.py', 'ubo_push_threads.py'
+    'tiler_sparse_passes.py', 'ubo_push_two_writers.py', 'ubo_push_threads.py'
 )
 SWITCHES = ('PAN_MESA_DEBUG', 'BIFROST_MESA_DEBUG')
-CLEARED = SWITCHES + ('PAN_TILER_HIERARCHY_MASK', )
+CLEARED = SWITCHES + ('PAN_TILER_HIERARCHY_MASK',)
 SETTINGS = (
     {}, {
         'PAN_MESA_DEBUG': 'noubopush'

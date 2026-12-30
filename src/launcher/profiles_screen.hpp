@@ -24,6 +24,8 @@ void App::apply_profile() {
     discovery_filter = 0;
     discovery_facets = {};
     home_bar_focus = -1;
+    he = {};
+    home_present.reset();
     o.player = player_root(o.data);
     if (look_follows_player) {
         o.preferences = o.player / "preferences.ini";
@@ -1296,6 +1298,8 @@ void App::apply_visibility() {
     active_rules = list.empty() ? VisibilityRules{} : visibility_rules(list[size_t(profiles.active_index())]);
     visibility_reader.cancel();
     visibility_loading = false;
+    home_present.reset();
+    library_revision++;
     all_games = catalog_games;
     listed_systems = catalog_listed;
     if (active_rules.restricted && !active_rules.allow_ports) {
@@ -1348,7 +1352,13 @@ void App::poll_visibility() {
             }
         }
         visibility_loading = false;
+        home_present.reset();
+        library_revision++;
         keep_visible_systems();
+        home_selected = home_fit(home_selected);
+        if (home_menu) {
+            carousel.reset(navigation_selected());
+        }
         summary_ready = false;
         library_summary.request(o.data, all_games);
         if (settings.page == Page::Library && systems_menu) {
@@ -1372,6 +1382,10 @@ void App::poll_visibility() {
         visibility_changed = false;
         apply_visibility();
         if (!visibility_loading) {
+            home_selected = home_fit(home_selected); // its game may just have been hidden
+            if (home_menu) {
+                carousel.reset(navigation_selected());
+            }
             summary_ready = false;
             library_summary.request(o.data, all_games);
             if (systems_menu) {
@@ -1981,7 +1995,7 @@ bool App::page_open_to_kid(Page page) const {
     case Page::Welcome:
         return welcome_active;
     case Page::Keyboard:
-        return edit_field == 4 || edit_field == 5; // search, and a game's own DS name
+        return edit_field == 4 || edit_field == 5 || edit_field == 21; // search, a game's own DS name, a tile's
     case Page::Confirm:
         return confirmation == "poweroff";
     default:

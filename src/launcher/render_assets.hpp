@@ -79,18 +79,19 @@ void App::request_icon(SDL_Renderer* r, const Game& game) {
 void App::prepare_render_assets() {
     if (picker_open && gallery_sheet() && !surfaces.empty()) {
         auto* lower = surfaces.back().renderer;
-        for (int i = std::max(1, gallery_first()); i < gallery_end(); ++i) {
-            const auto& pack = resolved_world(size_t(i));
-            if (preferences.background) {
-                media.request_thumb(lower, pack.scene);
+        for (int i = gallery_first(); i < gallery_end(); ++i) {
+            const int index = gallery_world(i);
+            if (!index) {
+                continue;
             }
-            if (preferences.rich_icons && pack.icons.count("games")) {
-                media.request(lower, pack.icons.at("games"));
+            const auto& pack = resolved_world(size_t(index));
+            if (preferences.background) {
+                media.request_scene(lower, pack.scene);
             }
         }
     }
-    if (world_gallery() && picker_focus && !surfaces.empty()) {
-        const auto& pack = resolved_world(size_t(picker_focus));
+    if (world_gallery() && gallery_world(picker_focus) && !surfaces.empty()) {
+        const auto& pack = resolved_world(size_t(gallery_world(picker_focus)));
         auto* upper = surfaces.front().renderer;
         media.warm(upper, pack.scene);
         if (!pack.paper.empty()) {
@@ -100,7 +101,8 @@ void App::prepare_render_assets() {
             media.warm(upper, pack.hide);
         }
         for (const auto& [key, path] : pack.icons) {
-            if (key == "games" || key.rfind("fish", 0) == 0 || key.rfind("left", 0) == 0) {
+            if (key == "games" || key == "orb" || key == "meridians" || key.rfind("fish", 0) == 0 ||
+                key.rfind("left", 0) == 0) {
                 media.warm(upper, path);
             }
         }
@@ -115,9 +117,14 @@ void App::prepare_render_assets() {
             }
         }
     }
-    if (world_visible() && preferences.rich_icons && (settings.page != Page::Library || home_menu)) {
+    if (world_visible() && preferences.rich_icons) {
         for (auto& panel : surfaces) {
             for (const auto& icon : world().icons) {
+                const bool backdrop = icon.first == "disc" || icon.first == "reflection" || icon.first == "orb" ||
+                                      icon.first == "meridians";
+                if (backdrop && (&panel != &surfaces.front() || !home_menu)) {
+                    continue;
+                }
                 // Reef sprites only swim on the upper display, except for the dock's fish.
                 const bool fish = icon.first.rfind("fish", 0) == 0 || icon.first.rfind("left", 0) == 0;
                 if (fish && (&panel != &surfaces.front() || settings.page != Page::Library) && icon.first != "fish1") {
@@ -196,7 +203,7 @@ void App::prepare_render_assets() {
             media.warm(panel.renderer, status_asset("bluetooth"));
         }
     }
-    if (preferences.rich_icons && settings.page != Page::BootWarning) {
+    if (!world_visible() && preferences.rich_icons && settings.page != Page::BootWarning) {
         for (auto& panel : surfaces) {
             for (const char* name :
                  {"settings", "games",      "favorites", "recent",   "pictochat", "display", "power", "library",
@@ -221,7 +228,7 @@ void App::prepare_render_assets() {
         }
     }
     // Home's app icons without a SettingsIcon (category_icon), whichever layout shows them.
-    if (preferences.rich_icons && home_menu && settings.page == Page::Library) {
+    if (!world_visible() && preferences.rich_icons && home_menu && settings.page == Page::Library) {
         for (auto& panel : surfaces) {
             for (const char* name : {"media", "album"}) {
                 if (std::string(name) != "media" || media_available()) {

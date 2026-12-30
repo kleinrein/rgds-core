@@ -1,0 +1,418 @@
+Standard save RAM, memory maps, disc control and square pixels for RG DS Play
+
+- The console's RAM and its 32 KiB backup RAM are made when the game is loaded, not with the GL context a frame later:
+  RETRO_MEMORY_SAVE_RAM keeps each game's saves in the player's own file (upstream: one 8 MB yabasanshiro/backup.bin
+  shared by every game), and the memory map lets RetroAchievements read the RAM.
+- .m3u lists of discs and the disk control interface.
+- A state is made once per save, not twice, is never copied past its end, and is refused before the machine runs.
+- 704x224 is drawn as 704x448 and 352x448 as 704x448, since the player shows square pixels.
+- A cheat may have several Action Replay lines; closing a game before its first frame no longer crashes.
+
+diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
+index bf18f1f..06a507a 100644
+--- a/yabause/src/libretro/libretro.c
++++ b/yabause/src/libretro/libretro.c
+@@ -41,6 +41,24 @@ static char bios_path[PATH_MAX];
+ static char bup_path[PATH_MAX];
+ static int system_language = 0;
+ 
++/* RG DS: a game on several discs is an .m3u that lists them, swapped through the disk control interface */
++#define MAX_DISKS 12
++static char disk_paths[MAX_DISKS][PATH_MAX];
++static unsigned disk_total = 0;
++static unsigned disk_index = 0;
++static bool disk_ejected = false;
++
++/* RG DS: the state retro_serialize_size measured, handed over by the retro_serialize that follows it */
++static void *state_buffer = NULL;
++static size_t state_size = 0;
++
++static void drop_state(void)
++{
++   free(state_buffer);
++   state_buffer = NULL;
++   state_size = 0;
++}
++
+ static int game_width  = 320;
+ static int game_height = 240;
+ static int game_interlace;
+@@ -568,6 +586,15 @@ void retro_set_resolution()
+          current_height = 2160;
+          break;
+    }
++   /* RG DS: the player shows square pixels, so a mode with only its width or only its height doubled gets the other
++    * one doubled too (704x224 as 704x448, 352x448 as 704x448) */
++   if (resolution_mode == RES_ORIGINAL)
++   {
++      if (game_width >= 640 && game_height <= 256)
++         current_height = game_height * 2;
++      else if (game_width <= 352 && game_height >= 400)
++         current_width = game_width * 2;
++   }
+    VIDCore->Resize(0, 0, current_width, current_height, 0, FULL);
+    retro_reinit_av_info();
+    VIDCore->SetSettingValue(VDP_SETTING_RESOLUTION_MODE, resolution_mode);
+@@ -677,7 +704,7 @@ void retro_get_system_info(struct retro_system_info *info)
+    info->library_version  = "v" VERSION GIT_VERSION;
+    info->need_fullpath    = true;
+    info->block_extract    = true;
+-   info->valid_extensions = "cue|iso|mds|ccd|chd";
++   info->valid_extensions = "cue|iso|mds|ccd|chd|m3u";
+ }
+ 
+ void check_variables(void)
+@@ -853,8 +880,8 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
+ 
+    info->timing.fps            = (retro_get_region() == RETRO_REGION_NTSC) ? 60.0f : 50.0f;
+    info->timing.sample_rate    = SAMPLERATE;
+-   info->geometry.base_width   = game_width;
+-   info->geometry.base_height  = game_height;
++   info->geometry.base_width   = current_width ? current_width : game_width;
++   info->geometry.base_height  = current_height ? current_height : game_height;
+    info->geometry.max_width    = max_width;
+    info->geometry.max_height   = max_height;
+    info->geometry.aspect_ratio = (retro_get_region() == RETRO_REGION_NTSC) ? 4.0 / 3.0 : 5.0 / 4.0;
+@@ -875,39 +902,39 @@ size_t retro_serialize_size(void)
+    // Disabling savestates until they are safe
+    if (!rendering_started)
+       return 0;
+-   void *buffer;
+-   size_t size;
+-
++   drop_state();
+    ScspMuteAudio(SCSP_MUTE_SYSTEM);
+-   YabSaveStateBuffer (&buffer, &size);
++   if (YabSaveStateBuffer(&state_buffer, &state_size) != 0)
++      drop_state();
+    ScspUnMuteAudio(SCSP_MUTE_SYSTEM);
+ 
+-   free(buffer);
+-
+-   return size;
++   return state_size;
+ }
+ 
+ bool retro_serialize(void *data, size_t size)
+ {
+    // Disabling savestates until they are safe
+    if (!rendering_started)
+-      return true;
+-   void *buffer;
+-   size_t out_size;
+-
+-   int error = YabSaveStateBuffer (&buffer, &out_size);
+-
+-   memcpy(data, buffer, size);
++      return false;
++   if (!state_buffer && YabSaveStateBuffer(&state_buffer, &state_size) != 0)
++   {
++      drop_state();
++      return false;
++   }
+ 
+-   free(buffer);
+-   return !error;
++   bool fits = state_size <= size;
++   if (fits)
++      memcpy(data, state_buffer, state_size);
++   drop_state();
++   return fits;
+ }
+ 
+ bool retro_unserialize(const void *data, size_t size)
+ {
+    // Disabling savestates until they are safe
+    if (!rendering_started)
+-      return true;
++      return false;
++   drop_state();
+    int error = YabLoadStateBuffer(data, size);
+    retro_set_resolution();
+ 
+@@ -922,11 +949,16 @@ void retro_cheat_reset(void)
+ void retro_cheat_set(unsigned index, bool enabled, const char *code)
+ {
+    (void)index;
+-   (void)enabled;
+-   (void)code;
+ 
+-   if (CheatAddARCode(code) == 0)
+-      return;
++   /* RG DS: a cheat may be several Action Replay lines, joined by '+' or on lines of their own */
++   while (enabled && code && *code)
++   {
++      unsigned addr, val;
++      if (sscanf(code, " %8x %4x", &addr, &val) == 2)
++         CheatAddARCode(code);
++      code += strcspn(code, "+\r\n");
++      code += strspn(code, "+\r\n");
++   }
+ }
+ 
+ static int does_file_exist(const char *filename)
+@@ -998,6 +1030,132 @@ void retro_init(void)
+    environ_cb(RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS, &serialization_quirks);
+ }
+ 
++/* RG DS: disk control */
++static bool disk_set_eject_state(bool ejected)
++{
++   if (ejected == disk_ejected)
++      return true;
++   disk_ejected = ejected;
++   if (!renderer_running)
++      return true; /* the machine starts with the disc chosen */
++   if (ejected)
++   {
++      Cs2ForceOpenTray();
++      return true;
++   }
++   return Cs2ForceCloseTray(CDCORE_ISO, disk_paths[disk_index]) == 0;
++}
++
++static bool disk_get_eject_state(void) { return disk_ejected; }
++
++static unsigned disk_get_image_index(void) { return disk_index; }
++
++static bool disk_set_image_index(unsigned index)
++{
++   if (!disk_ejected || index >= disk_total)
++      return false;
++   disk_index = index;
++   snprintf(full_path, sizeof(full_path), "%s", disk_paths[index]);
++   return true;
++}
++
++static unsigned disk_get_num_images(void) { return disk_total; }
++
++static bool disk_replace_image_index(unsigned index, const struct retro_game_info *info)
++{
++   if (index >= disk_total || !info || !info->path)
++      return false;
++   snprintf(disk_paths[index], sizeof(disk_paths[index]), "%s", info->path);
++   return true;
++}
++
++static bool disk_add_image_index(void)
++{
++   if (disk_total >= MAX_DISKS)
++      return false;
++   disk_paths[disk_total++][0] = '\0';
++   return true;
++}
++
++static bool read_disks(const char *path)
++{
++   const char *ext = strrchr(path, '.');
++   disk_total = disk_index = 0;
++   disk_ejected = false;
++   if (!ext || strcasecmp(ext, ".m3u") != 0)
++   {
++      snprintf(disk_paths[disk_total++], PATH_MAX, "%s", path);
++      return true;
++   }
++
++   char line[PATH_MAX];
++   const char *base = strrchr(path, '/');
++   int folder = base ? (int)(base - path) + 1 : 0;
++   FILE *list = fopen(path, "r");
++   if (!list)
++      return false;
++   while (disk_total < MAX_DISKS && fgets(line, sizeof(line), list))
++   {
++      char *name = line;
++      if (strncmp(name, "\xEF\xBB\xBF", 3) == 0)
++         name += 3;
++      name += strspn(name, " \t\"");
++      size_t len = strlen(name);
++      while (len && strchr(" \t\r\n\"", name[len - 1]))
++         name[--len] = '\0';
++      if (!len || *name == '#')
++         continue;
++      if (*name == '/')
++         snprintf(disk_paths[disk_total++], PATH_MAX, "%s", name);
++      else
++         snprintf(disk_paths[disk_total++], PATH_MAX, "%.*s%s", folder, path, name);
++   }
++   fclose(list);
++   return disk_total != 0;
++}
++
++/* RG DS: the console's RAM and its backup RAM are made before the machine, so the frontend can restore the game's save
++ * and place the RAM for achievements when the game is loaded, not a frame later */
++static bool make_memory(void)
++{
++   static struct retro_memory_descriptor parts[2];
++   static struct retro_memory_map map;
++   bool achievements = true;
++
++   if (!HighWram)
++      HighWram = T2MemoryInit(0x100000);
++   if (!LowWram)
++      LowWram = T2MemoryInit(0x100000);
++   if (!BupRam && (BupRam = T1MemoryInit(0x10000)))
++      FormatBackupRam(BupRam, 0x10000);
++   if (!HighWram || !LowWram || !BupRam)
++      return false;
++
++   memset(parts, 0, sizeof(parts));
++   parts[0].flags = parts[1].flags = RETRO_MEMDESC_SYSTEM_RAM;
++   parts[0].ptr = LowWram;
++   parts[0].start = 0x0200000;
++   parts[1].ptr = HighWram;
++   parts[1].start = 0x6000000;
++   parts[0].len = parts[1].len = 0x100000;
++   map.descriptors = parts;
++   map.num_descriptors = 2;
++   environ_cb(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, &map);
++   environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &achievements);
++   return true;
++}
++
++static void free_memory(void)
++{
++   if (HighWram)
++      T2MemoryDeInit(HighWram);
++   if (LowWram)
++      T2MemoryDeInit(LowWram);
++   if (BupRam)
++      T1MemoryDeInit(BupRam);
++   HighWram = LowWram = BupRam = NULL;
++}
++
+ bool retro_load_game_common()
+ {
+    enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;
+@@ -1027,7 +1185,7 @@ bool retro_load_game_common()
+    yinit.buppath                   = bup_path;
+    yinit.use_new_scsp              = 1;
+    yinit.scsp_sync_count_per_frame = 1;
+-   yinit.extend_backup             = 1;
++   yinit.extend_backup             = 0;   /* RG DS: the console's own 32 KiB, kept by the frontend */
+    yinit.scsp_main_mode            = 0;
+    yinit.videoformattype           = VIDEOFORMATTYPE_NTSC;
+    yinit.video_filter_type         = 0;
+@@ -1070,7 +1228,22 @@ bool retro_load_game(const struct retro_game_info *info)
+          break;
+    }
+ 
+-   snprintf(full_path, sizeof(full_path), "%s", info->path);
++   if (!read_disks(info->path))
++   {
++      log_cb(RETRO_LOG_ERROR, "No disc is listed in %s\n", info->path);
++      return false;
++   }
++   snprintf(full_path, sizeof(full_path), "%s", disk_paths[0]);
++
++   static struct retro_disk_control_callback disks;
++   disks.set_eject_state = disk_set_eject_state;
++   disks.get_eject_state = disk_get_eject_state;
++   disks.get_image_index = disk_get_image_index;
++   disks.set_image_index = disk_set_image_index;
++   disks.get_num_images = disk_get_num_images;
++   disks.replace_image_index = disk_replace_image_index;
++   disks.add_image_index = disk_add_image_index;
++   environ_cb(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &disks);
+    join_path(bios_path, sizeof(bios_path), g_system_dir, "saturn_bios.bin");
+    if (does_file_exist(bios_path) != 1)
+    {
+@@ -1331,7 +1504,12 @@ bool retro_load_game(const struct retro_game_info *info)
+    yinit.carttype         = addon_cart_type;
+    yinit.cartpath         = "\0";
+ 
+-   return retro_load_game_common();
++   if (!make_memory())
++      return false;
++   if (retro_load_game_common())
++      return true;
++   free_memory();
++   return false;
+ }
+ 
+ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *info, size_t num_info)
+@@ -1341,9 +1519,17 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
+ 
+ void retro_unload_game(void)
+ {
++   drop_state();
++   rendering_started = false;
++   if (first_ctx_reset)
++   {
++      free_memory(); /* RG DS: closed before its first frame, so no machine was made */
++      return;
++   }
+    if (!renderer_running)
+       VIDCore->Init();
+    YabauseDeInit();
++   first_ctx_reset = 1;
+ }
+ 
+ unsigned retro_get_region(void)
+@@ -1358,11 +1544,19 @@ unsigned retro_api_version(void)
+ 
+ void *retro_get_memory_data(unsigned id)
+ {
++   if (id == RETRO_MEMORY_SAVE_RAM)
++      return BupRam;
++   if (id == RETRO_MEMORY_SYSTEM_RAM)
++      return HighWram;
+    return NULL;
+ }
+ 
+ size_t retro_get_memory_size(unsigned id)
+ {
++   if (id == RETRO_MEMORY_SAVE_RAM && BupRam)
++      return 0x10000;
++   if (id == RETRO_MEMORY_SYSTEM_RAM && HighWram)
++      return 0x100000;
+    return 0;
+ }
+ 
+@@ -1401,6 +1595,7 @@ void retro_run(void)
+    bool updated  = false;
+    rendering_started = true;
+    one_frame_rendered = false;
++   drop_state();
+ 
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
+    {
+diff --git a/yabause/src/yabause.c b/yabause/src/yabause.c
+index 5034521..6963657 100644
+--- a/yabause/src/yabause.c
++++ b/yabause/src/yabause.c
+@@ -212,10 +212,11 @@ int YabauseInit(yabauseinit_struct *init)
+    if ((BiosRom = T2MemoryInit(0x80000)) == NULL)
+       return -1;
+ 
+-   if ((HighWram = T2MemoryInit(0x100000)) == NULL)
++   /* RG DS: the frontend may have made these before the game started, to share them */
++   if (HighWram == NULL && (HighWram = T2MemoryInit(0x100000)) == NULL)
+       return -1;
+ 
+-   if ((LowWram = T2MemoryInit(0x100000)) == NULL)
++   if (LowWram == NULL && (LowWram = T2MemoryInit(0x100000)) == NULL)
+       return -1;
+ 
+    yabsys.extend_backup = init->extend_backup;
+@@ -249,6 +250,11 @@ int YabauseInit(yabauseinit_struct *init)
+      }
+ 
+    }
++   else if (BupRam != NULL) {
++     /* RG DS: the frontend keeps the backup RAM, and its file */
++     bupfilename = NULL;
++     BupRamWritten = 0;
++   }
+    else {
+      if ((BupRam = T1MemoryInit(0x10000)) == NULL)
+        return -1;
+@@ -496,7 +502,7 @@ void YabauseDeInit(void) {
+        YabFreeMap(BupRam);
+      }
+      else {
+-       if (T123Save(BupRam, 0x10000, 1, bupfilename) != 0)
++       if (bupfilename != NULL && T123Save(BupRam, 0x10000, 1, bupfilename) != 0)
+          YabSetError(YAB_ERR_FILEWRITE, (void *)bupfilename);
+        T1MemoryDeInit(BupRam);
+      }

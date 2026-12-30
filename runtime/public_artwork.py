@@ -54,6 +54,7 @@ CATALOGS = {
     "3ds": "Nintendo - Nintendo 3DS",
     "psp": "Sony - PlayStation Portable",
     "dc": "Sega - Dreamcast",
+    "saturn": "Sega - Saturn",
     "scummvm": "ScummVM"
 }
 

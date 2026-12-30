@@ -10,6 +10,14 @@ void App::restore_state() {
     std::string navigation_line;
     bool saved_home = false;
     while (std::getline(navigation, navigation_line)) {
+        if (navigation_line.rfind("home-tile ", 0) == 0) { // one of the player's own, after the plain home line
+            for (const auto& pin : preferences.home_tiles) {
+                if (const auto id = pin.target == navigation_line.substr(10) ? home_tile_id(pin) : std::nullopt) {
+                    home_selected = *id;
+                }
+            }
+            continue;
+        }
         std::istringstream row(navigation_line);
         std::string marker;
         int category = 1;
@@ -198,11 +206,15 @@ void App::save_state() {
         }
         if (home_menu && !o.game_menu) {
             file << "home "
-                 << (home_selected == last_played_tile ? 6
-                     : store_at(home_selected)         ? 7
-                     : home_selected >= 6              ? home_selected + 4
-                                                       : home_selected)
+                 << (home_selected >= home_pin_base      ? 1
+                     : home_selected == last_played_tile ? 6
+                     : store_at(home_selected)           ? 7
+                     : home_selected >= 6                ? home_selected + 4
+                                                         : home_selected)
                  << '\n';
+            if (home_selected >= home_pin_base) {
+                file << "home-tile " << home_target(home_selected) << '\n';
+            }
         }
         file.close();
         if (!file) {

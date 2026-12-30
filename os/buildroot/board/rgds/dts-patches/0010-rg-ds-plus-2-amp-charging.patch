@@ -1,0 +1,35 @@
+RG DS Plus: take 2 A from a wall charger, and no more than 2 A into the battery
+
+--- a/rk3568-anbernic-rg-ds-plus.dts
++++ b/rk3568-anbernic-rg-ds-plus.dts
+@@ -206,16 +206,16 @@
+ 	 * node was left at 2500000. "factory-internal-resistance-micro-ohms"
+ 	 * was set at 80 but based on context should likely be 80000.
+ 	 *
+-	 * "constant-charge-current-max-microamp" is set at 10 AMPs
+-	 * which is likely incorrect but I cannot validate; furthermore
+-	 * the onboard charger of the rk817 cannot charge past 3.5A
+-	 * anyway.
++	 * "constant-charge-current-max-microamp" is 10 A in the BSP tree,
++	 * which no pack this size takes (the rk817 then uses its 3.5 A). 2 A
++	 * is about half the capacity per hour, and the limit that counts now
++	 * that a wall charger may deliver 2 A.
+ 	 */
+ 	battery: battery {
+ 		compatible = "simple-battery";
+ 		charge-full-design-microamp-hours = <4247000>;
+ 		charge-term-current-microamp = <300000>;
+-		constant-charge-current-max-microamp = <10000000>;
++		constant-charge-current-max-microamp = <2000000>;
+ 		constant-charge-voltage-max-microvolt = <4350000>;
+ 		factory-internal-resistance-micro-ohms = <80000>;
+ 		precharge-current-microamp = <180000>;
+@@ -929,6 +929,8 @@
+ 			rockchip,resistor-sense-micro-ohms = <10000>;
+ 			rockchip,sleep-enter-current-microamp = <150000>;
+ 			rockchip,sleep-filter-current-microamp = <100000>;
++			/* 2 A instead of 1.5 A when this PHY sees a wall charger (7-rgds-0003) */
++			rgds,wall-charger-detect = <&usb2phy0>;
+ 		};
+ 	};
+ 

@@ -55,7 +55,7 @@ class Base(unittest.TestCase):
             str(BINARY), '--preview', '--data',
             str(self.data), '--input-script',
             str(script), '--cache-report',
-            str(report), '--seconds',
+            str(report), '--until-idle', '--seconds',
             str(seconds)
         ]
         if boot: command.append('--boot-startup')
@@ -423,7 +423,7 @@ class ManageTests(Base):
             file.write('pictochat=1\n')
         report = self.run_ui(['Down', 'Down'], boot=False)
         self.assertEqual(report['home_selected'], 4)
-        self.assertEqual(report['home_tiles'], report_tiles)  # the column keeps its tiles either way
+        self.assertEqual(report['home_tiles'], report_tiles + 1)
 
     def test_a_new_profiles_empty_recents_offers_the_games(self):
         self.add(restricted=0, active=True)  # has played nothing
@@ -496,7 +496,7 @@ class LittleKidTests(Base):
                 str(self.data), '--rom-dir',
                 str(roms), '--input-script',
                 str(script), '--cache-report',
-                str(report), '--seconds',
+                str(report), '--until-idle', '--seconds',
                 str(seconds), *flags
             ],
             cwd=ROOT,

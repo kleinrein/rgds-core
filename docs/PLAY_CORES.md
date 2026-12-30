@@ -2,7 +2,7 @@
 
 Developer notes for the libretro cores in [RG DS Play](PLAY.md): what we force, patch and hook, and what not to retry. Core packages are `os/buildroot/package/libretro-*`; player-side settings are in `play/src/core/libretro_core.cpp`.
 
-[Hooks](#hooks-and-saves) · [ZX and C64](#zx-spectrum-and-commodore-64) · [Input pages](#keyboards-and-keypads) · [Mega Drive](#mega-drive) · [Arcade](#arcade) · [Atari, VB, handhelds](#other-cores) · [ScummVM](#scummvm) · [DOS and pointer](#dos-and-the-touch-pad) · [Flash](#flash) · [EasyRPG](#easyrpg) · [PS2](#playstation-2) · [Dreamcast](#dreamcast)
+[Hooks](#hooks-and-saves) · [ZX and C64](#zx-spectrum-and-commodore-64) · [Input pages](#keyboards-and-keypads) · [Mega Drive](#mega-drive) · [Arcade](#arcade) · [Atari, VB, handhelds](#other-cores) · [ScummVM](#scummvm) · [DOS and pointer](#dos-and-the-touch-pad) · [Flash](#flash) · [EasyRPG](#easyrpg) · [PS2](#playstation-2) · [Dreamcast](#dreamcast) · [Saturn](#saturn)
 
 `RGDS_PLAY_CORE_OPTIONS="key=value;key=value"` overrides core options without a rebuild; each override is logged.
 
@@ -1590,3 +1590,56 @@ A scripted Crazy Taxi drive holds about 60 with all patches (not yet hand-played
 Don't retry as speed fixes: SH4 underclock, threading off, DSP off, 320x240, real-w perspective, or clear/discard at frame start; none moved frame rate meaningfully. `auto_skip_frame=more` runs the game too fast. Next candidates: merging same-state polygons, not presenting an unchanged bottom panel.
 
 Measure with `os/device-bench/dc_spike.py` (header explains staging; use a copy of userdata). Compare over a fixed 90 s run, not short windows. Only Crazy Taxi has been tried.
+
+## Saturn
+
+YabaSanshiro, the `yabasanshiro` branch of libretro/yabause, pinned at `848ad36` and built as upstream's Cortex-A55 target (`platform=odroid-c4`: GLES 3 and the ARM64 SH-2 recompiler). The repository's `master` is Yabause, which has no ARM64 recompiler.
+
+**Not measured on a handheld yet, and no game run.** The options below are starting points, not results.
+
+| Option | Ours | Why |
+| --- | --- | --- |
+| `sh2coretype` | dynarec | the interpreter is far too slow |
+| `frameskip` | enabled | a drawn frame is dropped before the game slows down (see `0002`) |
+| `addon_cart` | 4M_extended_ram | the games that need it find it |
+| `resolution_mode`, `rbg_resolution_mode` | original | fill rate |
+| `rbg_use_compute_shader` | disabled | needs GLES 3.1; worth measuring for games with rotating floors |
+| `force_hle_bios` | disabled | upstream keeps it for debugging only |
+
+Player and runtime:
+
+- No CPU pin, as for the Dreamcast: the core's sound thread puts itself on CPU 3 and its rotating-background thread on CPU 2, and the emulation keeps the others.
+- Frames go into the panel's texture by blit (`RGDS_PLAY_DIRECT`). Drawing straight into it (`RGDS_PLAY_FBO_TEXTURE`) is off: this core draws bottom row first.
+- L and R are turned round before the core sees them, so C is on R and Z on L.
+- A resume point on another disc swaps the disc before it loads the state, since closing the tray resets the drive.
+
+Patch `0001` (`os/buildroot/package/libretro-yabasanshiro`) gives the core standard save RAM (one 64 KiB image a game, 32 KiB of it real, instead of one file shared by all games), a memory map for RetroAchievements, `.m3u` and disc control, safer states, square pixels in the high-resolution modes, and cheats of several lines.
+
+Patch `0002` is about smoothness. Upstream's frame skipper measured against exactly 60 Hz, so a panel at 59.5 Hz would lose a drawn frame every second at full speed; it now follows how far the game is behind and forgets a little each frame. It no longer spins until the next frame is due (the player paces), and the sound and rotation threads sleep instead of spinning while they wait.
+
+Patches `0003` to `0005` are about speed, and leave what comes out as it was:
+
+- `0003`, the SH-2 compiler for ARM64: shorter code for memory, branches and flags.
+- `0004`, the pictures: decoded tiles and sprites stay in the texture, found by what they were decoded from, and only new ones are sent. A rotating plane is drawn by rows, and the thread that waits for it helps. Planes by the rotation window (`RPMD` 3) and RBG1 still take the old, slower way.
+- `0005`, the sound: only voices that play cost anything, and the effects program of the SCSP is compiled to ARM64 code.
+
+`bench/saturn` times the core without a BIOS or a game: `make_rom.py` writes a boot ROM of our own, `bench.c` runs it with a GL that draws nothing (`gl_stub.py`). Milliseconds a frame in the build VM on a Mac, upstream with `0001` and `0002` against all five, median of 7 runs in turn:
+
+| Scene | Upstream | Ours | Sent to the GPU a frame |
+| --- | --- | --- | --- |
+| 0, scrolling layers, polygons, sound with effects | 2.5 | 1.1 | 1108 -> 290 KB |
+| 1, textured sprites | 4.5 | 1.5 | 3460 -> 288 KB |
+| 2, sprites on a rotating plane | 9.9 | 2.3 | 3186 -> 540 KB |
+
+These compare the two builds only. The Cortex-A55 is many times slower, its caches are smaller, and the GPU's work isn't in them.
+
+The same folder checks that a faster core is still right, against upstream's:
+
+- Processors: `make_fuzz.py` and `fuzz_compare.py`, random SH-2 code against the interpreter.
+- Pictures: `make_rom.py OUT.bin SEED SCENE` with `BENCH_PICTURES=1`; where the sums differ, `BENCH_PICTURES=3` and `quads_compare.py`. One difference is known (seed 51, scene 1): upstream loses a frame's sprites when its texture has to grow, ours doesn't.
+- Sound: `scsp_compare.c`, both SCSPs side by side, sample by sample.
+- States: `BENCH_STATE=30`.
+
+Plant a mistake now and then to see that a check still notices: the one for rotating planes passed everything until its coefficient table had the right address.
+
+To measure with `os/device-bench/dc_spike.py` (it takes Saturn discs too), in this order: frame time and skipped frames in a 2D game, a 3D game and one with a rotating floor; then `rbg_use_compute_shader`, a build with a profile from real games (one from the benchmark would mark most of what games use as cold), and drawing straight into the panel's texture.

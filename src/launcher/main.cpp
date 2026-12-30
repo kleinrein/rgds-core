@@ -79,6 +79,7 @@
 #include <iostream>
 #include <iomanip>
 #include <optional>
+#include <random>
 #include <functional>
 #include <sstream>
 #include <set>
@@ -230,6 +231,7 @@ struct Options {
          game_menu = false, game_switcher = false, port_menu = false, home = false, library = false,
          boot_warning = false, boot_startup = false, usb_drive_screen = false, first_run = false, card_problem = false;
     int frames = 0, seconds = 0, boot_ready_fd = -1;
+    bool until_idle = false;
     fs::path player; // the active profile's folder (launcher/profiles.hpp); data itself for the owner
     std::string top = "DSI-1", bottom = "DSI-2";
     fs::path theme, themes, screenshot, app, data, state, preferences, system_preferences, input_script, cache_report,
@@ -530,6 +532,7 @@ class App {
 
     bool view_transitions_enabled() const {
         return preferences.animations && preferences.view_animations && !probe && !launching &&
+               !lite_home() && !lite_settings() &&
                settings.page != Page::BootWarning &&
                (!world_visible() || (!revealing && settings.page != Page::PinPad));
     }
@@ -538,6 +541,9 @@ class App {
     void move_element(uint32_t id, int& x, int& y, int width, int height, bool focused, int clip_top = 0,
                       int clip_bottom = 480, int clip_left = 0, int clip_right = 640);
     SDL_Texture* tile_canvas = nullptr;
+    SDL_Texture* breeze_canvas = nullptr;
+    std::optional<std::pair<size_t, int>> breeze_subject;
+    Uint32 breeze_started = 0;
     SDL_Texture* view_canvas = nullptr;
     int view_width = 640, view_height = 480;
     SDL_Texture *view_previous = nullptr, *view_presented = nullptr;
@@ -654,11 +660,11 @@ class App {
     HoldRepeat hold;
     Theme theme;
     std::vector<World> worlds{World{}};
-    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {"globe", "motion", "type",
-                                                                                            "palette"};
+    static constexpr std::array<const char*, world_appearance.size()> appearance_symbols = {"globe", "grid", "motion",
+                                                                                            "type", "palette"};
 
     int theme_rows() const {
-        return world_index ? int(world_appearance.size()) - int(worlds[world_index].variations.empty()) : 10;
+        return world_index ? int(world_appearance.size()) - int(worlds[world_index].variations.empty()) : 11;
     }
 
     size_t world_index = 0;
@@ -762,15 +768,34 @@ class App {
 
     bool gallery_sheet() const { return picker_title == "CORE Worlds"; }
 
-    int gallery_first() const { return 2 * (picker_scroll / picker_stride()); }
+    struct GalleryTab {
+        std::string name;
+        std::vector<int> items;
+        int focus = 0, scroll = 0;
+    };
+
+    std::vector<GalleryTab> gallery_tabs;
+    int gallery_tab = 0;
+    void open_gallery_picker();
+    void gallery_switch(int tab);
+
+    int gallery_world(int slot) const { return gallery_tabs[gallery_tab].items.at(size_t(slot)); }
+
+    int gallery_tab_start() const { return std::clamp(gallery_tab - 2, 0, std::max(0, int(gallery_tabs.size()) - 5)); }
+
+    SDL_Rect gallery_tab_box(int tab) const;
+
+    int gallery_offset() const { return picker_scroll + picker_shift(); }
+
+    int gallery_first() const { return picker_columns() * (std::max(0, gallery_offset()) / picker_stride()); }
 
     int gallery_end() const {
-        const int rows = (picker_scroll + picker_height() + picker_stride() - 1) / picker_stride();
-        return std::min(2 * rows, int(worlds.size()));
+        const int rows = (gallery_offset() + picker_height() + picker_stride() - 1) / picker_stride();
+        return std::min(picker_columns() * rows, int(picker_options.size()));
     }
 
     SDL_Rect gallery_card(int index, int top) const;
-    void gallery_bottom(SDL_Renderer* r, int top);
+    void gallery_bottom(SDL_Renderer* r, int y, int top);
 
     bool world_gallery() const {
         return picker_open && gallery_sheet() && !probe && !o.game_menu && size_t(picker_focus) < worlds.size();
@@ -925,6 +950,7 @@ class App {
     int detail_scroll = 0;
     std::string picker_title;
     std::vector<std::string> picker_options;
+    std::vector<int> gallery_shuffle;
     // Set after show_picker when the options are games: each row then shows its game's icon (Nearby's Play with).
     std::vector<Game> picker_games;
     std::vector<std::string> picker_notes; // a value or a remark at each row's right end, set after show_picker
@@ -1102,7 +1128,8 @@ class App {
         case Page::StickCalibration:
             return sticks.step != StickCalibration::Idle ? 2 : 4;
         case Page::GameOptions:
-            return game_remove_row() + (game_removable() ? 1 : 0) + (game_visibility_row() >= 0 ? 1 : 0);
+            return game_remove_row() + (game_removable() ? 1 : 0) + (game_visibility_row() >= 0 ? 1 : 0) +
+                   (game_home_row() >= 0 ? 1 : 0);
         case Page::ProfileEdit:
             return int(profile_edit_rows().size());
         case Page::ProfileGames:
@@ -1399,7 +1426,113 @@ class App {
         return apps;
     }
 
-    size_t home_tiles() const { return preferences.home_layout == 1 ? home_count : home_shown(); }
+    // What Home shows, in order: the player's own tiles (home_tiles.hpp), or the theme's standard ones. Tiles after
+    // home_count are the player's: a game, a system or a Settings page.
+    static constexpr size_t home_pin_base = 100, home_page_size = 9;
+    std::vector<size_t> home_list() const;
+    std::vector<size_t> home_default() const;
+    std::optional<size_t> home_tile_id(const HomePin& pin) const;
+    std::string home_target(size_t tile) const;
+    const HomePin* home_pin(size_t tile) const;
+    std::optional<Game> home_game(size_t tile) const;
+    std::string home_system(size_t tile) const;
+    int home_section(size_t tile) const;
+    std::string home_note(size_t tile);
+
+    size_t home_tiles() const { return home_list().size(); }
+
+    size_t home_position() const;
+    // The column and most worlds have room for nine tiles; more of them make pages. Covers, LCD strips and the
+    // carousel are one endless row instead.
+    bool home_paged() const;
+    std::vector<size_t> home_page() const;
+    int home_page_count() const;
+    bool home_turn(int direction, SDL_Rect from);
+    void home_page_dots(SDL_Renderer* r, int y);
+    void home_loop();
+    void open_home_pin(size_t tile);
+    // Editing: X or a held finger on a tile, or Theme > Home tiles.
+    void home_edit_begin();
+    void home_edit_done(const std::string& select = {});
+    void home_add_game();
+    void home_add_games(const std::string& system);
+    void home_put(HomePin pin);
+    void home_remove(const std::string& target);
+    void home_renamed(const std::string& name);
+    bool home_hold() const;
+    int game_home_row() const;
+    bool game_on_home() const;
+    void toggle_game_on_home();
+    void home_pin_top(SDL_Renderer* r, int y);
+
+    // The editor (home_editor.hpp): a board to drag tiles on, a tray to add from, the theme's own Home above.
+    struct HomeEditor {
+        enum class Touch {
+            None,
+            Button,
+            Tile,
+            Board,
+            Tab,
+            Strip,
+            Slide
+        } touch = Touch::None;
+
+        bool open = false, preview = false; // preview: the upper screen is drawing Home as it will be
+        bool from_tray = false, by_key = false, armed = false, in_tray = false;
+        std::optional<HomePin> held;
+        std::string pressed, landed, source;
+        int press_x = 0, press_y = 0, finger_x = 0, finger_y = 0, button = -1;
+        double scroll = 0, scroll_to = 0, scroll_from = 0, slide = 0, slide_from = 0, slide_speed = 0;
+        FingerSpeed finger;
+        std::map<std::string, std::pair<double, double>> seats; // where each tile is drawn, on its way to its place
+        int tab = 0, item = 0, puff_x = 0, puff_y = 0;
+        std::vector<HomePin> items, before, saved;
+        std::vector<std::vector<HomePin>> undo;
+        Uint32 opened_at = 0, ticked_at = 0, drawn_at = 0, landed_at = 0, puff_at = 0;
+        unsigned revision = 0;
+    } he;
+
+    bool home_editing() const;
+    void home_editor_open();
+    void home_editor_grab();
+    void home_editor_close();
+    void home_editor_changed();
+    void home_editor_select(const std::string& target);
+    void home_editor_remove(const std::string& target);
+    void home_editor_button(int button);
+    void home_editor_action(int code);
+    void home_editor_press(int x, int y);
+    void home_editor_drag(int x, int y);
+    void home_editor_release(int x, int y);
+    void home_editor_tick(Uint32 now);
+    void home_editor_top(SDL_Renderer* r, int y);
+    void home_editor_bottom(SDL_Renderer* r, int y);
+    std::vector<HomePin> home_board_pins() const;
+    double home_board_limit() const;
+    double home_board_reveal(int slot) const;
+    int home_board_slot(const std::string& target) const;
+    void home_place(const HomePin& pin, int slot);
+    void home_lift(const std::string& target);
+    void home_lift_tray(int item);
+    void home_hover();
+    void home_drop(bool keep);
+    void home_puff(int x, int y);
+    void home_tray_open(int tab);
+    std::string home_tray_source() const;
+    void home_tray_refresh();
+    int home_tray_lead() const;
+    double home_tray_limit() const;
+    void home_tray_tap(int place);
+    std::string home_pin_title(const HomePin& pin);
+    void home_pin_icon(SDL_Renderer* r, const HomePin& pin, int x, int y, int size);
+    void home_card(SDL_Renderer* r, const HomePin& pin, SDL_Rect b, int icon, bool lifted, bool selected);
+    mutable std::map<std::string, size_t> home_ids; // a target keeps its tile id for as long as the launcher runs
+    mutable std::vector<std::string> home_targets;
+    mutable std::optional<std::set<std::string>> home_present; // which pinned games the player's library holds
+    unsigned library_revision = 0;                             // what this profile sees of the library changed
+    bool home_browsing = false, home_swipe = false;
+    int home_page_shift = 0;
+    Uint32 home_page_at = 0;
 
     // A Kid profile without PictoChat has no tile for it; the carousel ends at Recents, the column widens Recents.
     bool pictochat_hidden() const;
@@ -1419,13 +1552,14 @@ class App {
     bool app_slot() const { return music_available() || media_available(); }
 
     size_t home_fit(size_t index) const {
-        if (index < home_shown()) {
+        const auto list = home_list();
+        if (std::find(list.begin(), list.end(), index) != list.end()) {
             return index;
         }
-        if (preferences.home_layout == 1) {
-            return index == last_played_tile ? index : 3;
+        if (!preferences.home_tiles.empty()) {
+            return std::find(list.begin(), list.end(), 1) != list.end() ? 1 : list.front();
         }
-        return home_shown() - 1;
+        return preferences.home_layout == 1 ? 3 : list.back();
     }
 
     size_t navigation_count() const {
@@ -1442,7 +1576,7 @@ class App {
     }
 
     size_t navigation_selected() const {
-        return home_menu ? home_selected : systems_menu ? systems_selected : model.selected;
+        return home_menu ? home_position() : systems_menu ? systems_selected : model.selected;
     }
 
     void select_navigation(size_t index, bool animate = true) {
@@ -1461,13 +1595,19 @@ class App {
             select_game(index, animate);
             return;
         }
-        home_selected = home_fit(index);
+        const auto list = home_list();
+        select_tile(list[std::min(index, list.size() - 1)], animate);
+    }
+
+    void select_tile(size_t tile, bool animate = true) {
+        home_selected = home_fit(tile);
         home_bar_focus = -1;
         selected_at = s.GetTicks();
+        home_loop();
         if (animate && preferences.animations) {
-            carousel.select(home_selected, selected_at);
+            carousel.select(home_position(), selected_at);
         } else {
-            carousel.reset(home_selected);
+            carousel.reset(home_position());
         }
         dirty = true;
     }
@@ -1527,6 +1667,7 @@ class App {
     void choose_system(size_t index);
     // A system's tile: a cartridge and its badge, drawn in the space a game's icon takes.
     void system_icon(SDL_Renderer* r, size_t index, int x, int y, int size);
+    void system_icon(SDL_Renderer* r, const std::string& system, int x, int y, int size);
 
     // RG DS Play's view of the running game, as the runtime stores it beside game.ini.
     fs::path play_view_path() { return player_item_folder(0) / "play.ini"; }
@@ -1747,6 +1888,8 @@ class App {
     Uint32 bluetooth_poll = 0;
     bool font_ready = true, font_checked = false;
     void check_fonts(bool first_frame = false);
+    BreezeMotion breeze_motion;
+    Uint32 breeze_frame = 0;
     int pearl_shift = 0;
     Uint32 pearl_at = 0;
     Uint32 selected_at = 0, page_at = 0, service_poll = 0, clock_poll = 0;
@@ -3380,6 +3523,11 @@ class App {
 
     // An idle menu sleeps until input arrives; only held controls, pending
     // hardware writes and timed UI keep a short cadence.
+    // Nothing is loading, waiting or held, so a scripted preview would only sit there (--until-idle). What moves or
+    // still has to be drawn is the loop's to say.
+    bool at_rest() const;
+    bool still_reading() const; // a list, a picture or a helper's answer is on its way
+
     int idle_wait_ms(Uint32 now) {
         // The port runner's menu requests arrive by file; the info screen's touches and fades want more.
         if (o.port_menu && port_idle) {
@@ -3898,7 +4046,7 @@ class App {
     // space below over a soft engraved shadow.
     void start_frame(SDL_Renderer* r, int x, int row, int tile, const std::string& word, int band = 45);
     std::string category_title(size_t index);
-    void category_icon(SDL_Renderer* r, size_t index, int x, int y, int size);
+    void category_icon(SDL_Renderer* r, size_t index, int x, int y, int size, Uint8 opacity = 255);
 
     void settings_footer(SDL_Renderer* r, int y);
 
@@ -4095,11 +4243,11 @@ class App {
 
     int picker_rows() const { return (int(picker_options.size()) + picker_columns() - 1) / picker_columns(); }
 
-    int picker_visible() const { return gallery_sheet() ? 3 : std::min(8, picker_rows()); }
+    int picker_visible() const { return gallery_sheet() ? 2 : std::min(8, picker_rows()); }
 
     int picker_stride() const {
         if (gallery_sheet()) {
-            return 110;
+            return 136;
         }
         const int pitch = world_visible() ? (world().glass ? 58 : 48) : 52;
         return std::min(pitch, 322 / std::max(1, picker_visible()));
@@ -4110,7 +4258,8 @@ class App {
         return !picker_detail && picker_title != "Jump to letter" && picker_rows() > picker_visible();
     }
 
-    int picker_height() const { return picker_visible() * picker_stride(); }
+    int picker_height() const { return gallery_sheet() ? 320 : picker_visible() * picker_stride(); }
+    bool picker_on_rail(int x) const { return gallery_sheet() ? x >= 616 : x >= 572 && x < 604; }
 
     int picker_max_scroll() const;
     int picker_thumb() const;
@@ -4125,6 +4274,7 @@ class App {
     void render_picker(SDL_Renderer* r, int y);
     void render_picker_rows(SDL_Renderer* r, int top);
     void render_picker_body(SDL_Renderer* r, int y);
+    void render_picker_footer(SDL_Renderer* r, int y);
     // One back control everywhere: Settings, the in-game menu and the library
     // header share its size, rim, shadow, arrow and pressed colours.
     static constexpr int back_size = 44;
@@ -4139,6 +4289,19 @@ class App {
 
     void settings_header(SDL_Renderer* r, int y, const std::string& title, int width = 475, bool translate = true) {
         bool pressed = pointer_down && contact_x < 80 && contact_y < 78;
+        if (world_visible() && world().breeze) {
+            rect(r, 0, y, 640, 76, "panel");
+            alpha_round(r, 0, y, 640, 36, 0, {255, 255, 255}, world().night ? 12 : 108);
+            rect(r, 0, y + 75, 640, 2, "line");
+            back_button(r, 28, y + 20, pressed);
+            const auto name = translate ? locale.text(title) : title;
+            const int w = std::min(width, label_width(name, 28, false));
+            raw_label(r, name, width == 475 ? 320 - w / 2 : 88, centred_label_y(name, 28, y + 38), 28, "ink", w);
+            if (width == 475) {
+                world_icon(r, world_screen().icon, 568, y + 14, 46);
+            }
+            return;
+        }
         if (world_visible()) {
             if (world().finish == World::Finish::Leather && !world().hide.empty()) {
                 media.draw(r, world().hide, {0, y, 640, 76}, false, 255, true);
@@ -4701,8 +4864,8 @@ class App {
 
     WorldResponse world_response(const HomeTile* target = nullptr, bool neighbours = false) const;
     WorldResponse world_button(SDL_Rect& b) const;
-    std::vector<HomeTile> world_tiles() const;
-    std::vector<HomeTile> arranged_tiles(const std::vector<size_t>& apps) const;
+    std::vector<HomeTile> world_tiles(Uint32 frame = 0) const;
+    std::vector<HomeTile> arranged_tiles(const std::vector<size_t>& ids) const;
     bool arranged_move(int code);
     void arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& tiles);
     void menu_surface(SDL_Renderer* r, SDL_Rect b, bool focus);
@@ -4717,10 +4880,11 @@ class App {
     }
 
     void world_tile(SDL_Renderer* r, int y, const HomeTile& tile);
+    void breeze_surface(SDL_Renderer* r, SDL_Rect b, Color face, bool selected, bool pressed);
     void world_case(SDL_Renderer* r, SDL_Rect b, bool selected, bool cartridge);
     const char* world_section(int section) const;
     const char* world_control_icon(int row) const;
-    bool world_icon(SDL_Renderer* r, const std::string& name, int x, int y, int size);
+    bool world_icon(SDL_Renderer* r, const std::string& name, int x, int y, int size, Uint8 opacity = 255);
     void world_gel(SDL_Renderer* r, SDL_Rect b, bool active);
     Color world_gel_ink(bool active) const;
     const char* world_symbol(SettingsIcon symbol) const;
@@ -4735,12 +4899,23 @@ class App {
         // Three rows of wide tiles (the last game; Games, Favourites; Recents, Settings), then the apps
         // (PictoChat, Music or Media, Album, Sound toy: those shown) as one row of equal square-ish tiles,
         // icon over name, like a dock. Their widths share the row's 600 px; the odd pixels go to the later ones.
-        const auto apps = home_apps();
-        std::vector<HomeTile> tiles = {{{20, 20, 600, 80}, last_played_tile},
-                                       {{20, 120, 280, 80}, 1},
-                                       {{340, 120, 280, 80}, 2},
-                                       {{20, 220, 280, 80}, 3},
-                                       {{340, 220, 280, 80}, 0}};
+        // The player's own tiles fill the same places in order, nine to a page; one left alone in a row of two
+        // takes all of it.
+        const auto list = home_page();
+        static constexpr SDL_Rect places[] = {
+            {20, 20, 600, 80}, {20, 120, 280, 80}, {340, 120, 280, 80}, {20, 220, 280, 80}, {340, 220, 280, 80}};
+        std::vector<HomeTile> tiles;
+        for (size_t i = 0; i < std::min<size_t>(list.size(), 5); i++) {
+            auto box = places[i];
+            if (i % 2 && i + 1 == list.size()) {
+                box.w = 600;
+            }
+            tiles.push_back({box, list[i]});
+        }
+        if (list.size() <= 5) {
+            return tiles;
+        }
+        const std::vector<size_t> apps(list.begin() + 5, list.end());
         const int count = int(apps.size()), gap = 16, room = 600 - gap * (count - 1);
         for (int i = 0, x = 20; i < count; i++) {
             const int w = room / count + (i >= count - room % count ? 1 : 0);
@@ -4757,6 +4932,61 @@ class App {
     // Down from the last row walks onto the bottom bar: 0 brightness, 1 the
     // update mark (only while one is waiting), 2 the clock. -1 is the tiles.
     int home_bar_focus = -1;
+
+    struct BreezeShortcut {
+        int button;
+        const char* icon;
+        std::string title;
+        SDL_Rect box;
+    };
+
+    std::vector<BreezeShortcut> breeze_shortcuts();
+    static constexpr int breeze_side = 254;
+    bool breeze_begin_canvas(SDL_Renderer* r);
+    void breeze_tools(SDL_Renderer* r, int y, double time, double reveal);
+    void breeze_cartridge(SDL_Renderer* r, const Game& game, int x, int y, double time, Uint8 opacity);
+    void breeze_badge(SDL_Renderer* r, int bar, const char* icon, int x, int top, int size, double time, Uint8 opacity);
+    void breeze_photos(SDL_Renderer* r, int cy, double time, double reveal);
+    void breeze_game(SDL_Renderer* r, const Game& game, int x, int top, int size, double time, Uint8 opacity);
+    void breeze_disc(SDL_Renderer* r, int cy, double time, double reveal);
+    void breeze_instrument(SDL_Renderer* r, int cy, size_t tile, double time, double reveal);
+    void breeze_banner(SDL_Renderer* r, int y, size_t tile, const std::string& title, double reveal, double time);
+    struct LiteState {
+        int home = 0, group = 0, sub = -1;
+        bool more = false, all_settings = false;
+        int alarm = 7 * 60, edit = 0, field = 0;
+        enum Mode { Normal, EditAlarm, Countdown, Ring, AskAlarm } mode = Normal;
+        std::time_t deadline = 0;
+        Uint32 changed = 0, beep = 0, entered = 0, frame = 0, branch_at = 0;
+        int closing = -1, last_tick = -1;
+        enum Editor { None, Language, Startup, Gba, Date, Time, Name, Colour, Message, Birthday, Touch };
+        Editor editor = None;
+        Uint32 editor_at = 0;
+        bool leaving = false, click_pending = false, shift = false;
+        int cursor = 0, error = 0;
+        DsBirthday birthday;
+        std::string text;
+        std::vector<std::string> choices;
+    } lite;
+    struct LiteDraw;
+    bool lite_home() const;
+    bool lite_settings() const;
+    bool lite_key(int code);
+    bool lite_touch(int x, int y);
+    void lite_tick(Uint32 now);
+    void lite_panel(SDL_Renderer* r, int y, bool lower);
+    void lite_slot(const std::string& system);
+    void lite_open_alarm();
+    void lite_edit(LiteState::Editor editor);
+    void lite_edit_key(int code);
+    void lite_edit_touch(int x, int y);
+    void lite_edit_panel(LiteDraw& d, int step);
+    void lite_settings_panel(LiteDraw& d, bool lower);
+    void lite_alarm_panel(LiteDraw& d, bool lower);
+    void lite_clock(LiteDraw& d);
+    void lite_detail(SDL_Renderer* r, int y, const std::string& title, const std::string& message);
+    void lite_cards(LiteDraw& d);
+    void breeze_home(SDL_Renderer* r, int y, bool lower);
     bool home_column_move(int code);
     void home_bar_activate(int button);
     void home_bar_settle();
@@ -5042,6 +5272,10 @@ class App {
             s.DestroyTexture(tile_canvas);
         }
         tile_canvas = nullptr;
+        if (breeze_canvas) {
+            s.DestroyTexture(breeze_canvas);
+            breeze_canvas = nullptr;
+        }
         if (preview_night) {
             s.DestroyTexture(preview_night);
             preview_night = nullptr;
@@ -6044,7 +6278,10 @@ public:
 #include "launcher/beam_screen.hpp"
 #include "launcher/nearby_screen.hpp"
 #include "launcher/panels.hpp"
+#include "launcher/home_tiles.hpp"
+#include "launcher/home_editor.hpp"
 #include "launcher/home_screen.hpp"
+#include "launcher/lite_screen.hpp"
 #include "launcher/library_screen.hpp"
 #include "launcher/colours_screen.hpp"
 #include "launcher/profiles_screen.hpp"
@@ -6131,6 +6368,9 @@ static int self_test() {
              system_for_path(r / "nds/Game.zip") == "nds" && system_for_path(r / "pico8/Cart.p8.png") == "pico8" &&
              system_for_path(r / "nes/cover.png") == "nds" && system_for_path(r / "dc/Game.chd") == "dc" &&
              system_for_path(r / "Dreamcast/Game.cue") == "dc" && system_for_path(r / "Game.gdi") == "dc" &&
+             system_for_path(r / "saturn/Game.chd") == "saturn" &&
+             system_for_path(r / "Sega Saturn/Game.iso") == "saturn" &&
+             system_for_path(r / "SS/Game.cue") == "saturn" && system_for_path(r / "saturn/Game.zip") == "saturn" &&
              system_for_path(r / "dos/Doom.zip") == "dos" && system_for_path(r / "MS-DOS/Game.cue") == "dos" &&
              system_for_path(r / "Game.dosz") == "dos" && system_for_path(r / "Game.zip") == "nds" &&
              system_for_path(r / "Game.vb") == "vb" && system_for_path(r / "Virtual Boy/Game.bin") == "vb" &&
@@ -6363,6 +6603,8 @@ int main(int argc, char** argv) {
                 o.frames = std::stoi(value());
             } else if (arg == "--seconds") {
                 o.seconds = std::stoi(value());
+            } else if (arg == "--until-idle") {
+                o.until_idle = true; // tests: --seconds is then the longest a run may take (App::at_rest)
             } else if (arg == "--theme") {
                 o.theme = value();
             } else if (arg == "--screenshot") {

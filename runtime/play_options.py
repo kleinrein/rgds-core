@@ -82,6 +82,8 @@ SYSTEMS = {
     # Dreamcast discs (Flycast): .gdi and .cdi by extension; a .chd, .cue or .m3u only in a Dreamcast folder, as the
     # PlayStation reads those too
     "dc": (".gdi", ".cdi"),
+    # Saturn discs (YabaSanshiro): every extension is another system's too, so only in a Saturn folder
+    "saturn": (),
     # Game & Watch and other LCD games: MADrigal's simulators as gw-libretro packs them
     "gw": (".mgw",),
     # ScummVM: a game is a folder of files of any name, so only its folder says so: FOLDER_SYSTEMS
@@ -113,6 +115,10 @@ FOLDER_SYSTEMS = {
     "ps2": "ps2",
     "dc": "dc",
     "dreamcast": "dc",
+    "saturn": "saturn",
+    "sega saturn": "saturn",
+    "segasaturn": "saturn",
+    "ss": "saturn",
     "scummvm": "scummvm",
     "easyrpg": "easyrpg",
     "mkxpz": "mkxpz",
@@ -244,6 +250,7 @@ FOLDER_EXTENSIONS = {
     "psp": (".pbp", ".chd"),
     "ps2": (".iso", ".cso", ".isz", ".chd", ".cue", ".elf"),
     "dc": (".chd", ".cue", ".m3u"),
+    "saturn": (".chd", ".cue", ".m3u", ".iso", ".ccd", ".mds"),
     "scummvm": ANY_FILE,
     "segacd": SEGACD_DISCS,
     "pico": (".md", ".bin", ".gen", ".smd"),
@@ -330,6 +337,7 @@ LIBRETRO_CORES = {
     "psp": "ppsspp",
     "ps2": "play",
     "dc": "flycast",
+    "saturn": "yabasanshiro",
     "gw": "gw",
     "scummvm": "scummvm",
     "arcade": "fbneo",  # but the two-monitor cabinets' sets: mame2003_plus (libretro_core)

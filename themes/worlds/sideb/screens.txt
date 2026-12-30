@@ -15,7 +15,7 @@ Settings island settings top center 82 82 14 54 18
 Placeholder cove settings top center 82 82 14 54 18
 Confirm cove settings top center 66 82 14 54 18
 Timezone cove clock top center 66 76 14 54 18
-System island settings top center 118 84 14 54 18
+System island system top center 118 84 14 54 18
 DeviceInfo cove display top center 82 82 14 54 18
 Maintenance cove update top center 82 82 14 54 18
 Startup cove play top center 82 82 14 54 18
@@ -31,18 +31,18 @@ Appearance island palette top center 82 82 14 54 18
 
 # power
 Power island power top center 120 84 14 54 18
-BatteryHealth cove power top center 120 82 14 54 18
+BatteryHealth cove battery top center 120 82 14 54 18
 
 # sound
 Sound island sound top center 118 82 14 54 18
 MenuSounds cove music top center 120 82 14 54 18
-Haptics cove motion top center 120 82 14 54 18
-Microphone island sound top center 120 82 14 54 18
+Haptics cove vibrate top center 120 82 14 54 18
+Microphone island microphone top center 120 82 14 54 18
 
 # control
-Controls cove games top center 118 84 14 54 18
-DSControls cove games top center 120 82 14 54 18
-StickCalibration cove games top center 120 82 14 54 18
+Controls cove controls top center 118 84 14 54 18
+DSControls cove controls top center 120 82 14 54 18
+StickCalibration cove controls top center 120 82 14 54 18
 
 # network
 Network cove wifi top left 66 82 14 54 18
@@ -70,12 +70,12 @@ GameSwitcher island games top center 82 76 14 54 18
 Rewind island motion top center 82 76 14 54 18
 Cheats cove game top center 66 76 14 54 18
 GameInfo cove game top center 66 82 14 54 18
-SaveGallery cove files top center 82 76 14 54 18
+SaveGallery cove save top center 82 76 14 54 18
 EmulatorOptions cove settings top center 82 82 14 54 18
 Graphics cove display top center 82 82 14 54 18
 PlayGraphics cove display top center 82 82 14 54 18
-ShaderPicker island display top center 82 82 14 54 18
-ApplyShader island display top center 82 82 14 54 18
+ShaderPicker island shader top center 82 82 14 54 18
+ApplyShader island shader top center 82 82 14 54 18
 KidMenu island games top center 82 82 14 54 18
 
 # album
@@ -119,7 +119,7 @@ Home island globe top center 82 82 14 54 18
 Videos cove play top center 82 82 14 54 18
 
 # books
-Books cove library top center 82 82 14 54 18
+Books cove book top center 82 82 14 54 18
 
 # activity
 Activity island heart top center 82 82 14 54 18

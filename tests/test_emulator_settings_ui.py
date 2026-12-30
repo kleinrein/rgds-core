@@ -49,7 +49,7 @@ class EmulatorSettingsUiTests(unittest.TestCase):
                 str(BINARY), '--preview', *mode, '--data',
                 str(self.root), '--state',
                 str(state), '--input-script',
-                str(script), '--seconds', '1', '--cache-report',
+                str(script), '--until-idle', '--seconds', '1', '--cache-report',
                 str(self.root / 'report.json')
             ],
             cwd=ROOT,

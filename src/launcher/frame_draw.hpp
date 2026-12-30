@@ -493,6 +493,7 @@ void App::draw(bool screenshot) {
     }
     filter_was_open = filter_sheet_open;
     const auto frame_now = s.GetTicks();
+    breeze_frame = frame_now; // Both panels sample the same position, even on separate renderers.
     if (revealing) {
         reveal_age = frame_now - reveal_at;
         revealing = reveal_age < reveal_ms && world_visible() && preferences.animations && !launching &&

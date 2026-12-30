@@ -106,7 +106,7 @@ class ZoomUITests(unittest.TestCase):
                 str(self.root / "preferences.ini"), "--state",
                 str(self.state), "--rom-dir",
                 str(self.roms), "--input-script",
-                str(path), "--seconds",
+                str(path), "--until-idle", "--seconds",
                 str(seconds), "--screenshot",
                 str(self.root / "screen.bmp"), "--cache-report",
                 str(self.root / "report.json")

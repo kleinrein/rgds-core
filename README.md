@@ -77,7 +77,7 @@
 | | |
 | --- | --- |
 | **Nintendo** | DS, DSiWare, 3DS, N64, SNES, NES and Famicom Disk System, GBA, Game Boy and Color, Virtual Boy, Game & Watch |
-| **Sega** | Dreamcast, Mega Drive, 32X, Mega-CD, Pico, Master System, Game Gear, SG-1000 |
+| **Sega** | Dreamcast, Saturn (experimental), Mega Drive, 32X, Mega-CD, Pico, Master System, Game Gear, SG-1000 |
 | **Sony** | PlayStation, PlayStation 2, PSP |
 | **Atari** | 2600, 5200, 7800, Lynx |
 | **Computers** | DOS, Amiga, Commodore 64, ZX Spectrum, Amstrad CPC, MSX |
@@ -85,7 +85,7 @@
 
 For [Pocket Native games](docs/3DS.md#where-builds-go), copy the kit’s whole `Pocket Native` folder into `roms/3ds/` and launch from the 3DS shelf.
 
-Heavy 3DS, PS2, PSP, Dreamcast and Android games may not run well.
+Heavy 3DS, PS2, PSP, Dreamcast, Saturn and Android games may not run well.
 
 ## BIOS files
 
@@ -101,6 +101,7 @@ Most systems need none. For the rest, copy your own files into `rgds/bios` (show
 | Mega-CD / Sega CD (PicoDrive)              | **Required for discs**               | `bios_CD_U.bin` (US), `bios_CD_E.bin` (EU), `bios_CD_J.bin` (JP) | Cartridge games need nothing.                                              |
 | ColecoVision (Gearcoleco)                  | **Required**                         | `colecovision.rom`                          |                                                                                                 |
 | Intellivision (FreeIntv)                   | **Required**                         | `exec.bin`, `grom.bin`                      |                                                                                                 |
+| Saturn (YabaSanshiro)                      | **Required**                         | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin` | One of the three is enough.                                                            |
 | Dreamcast (Flycast)                        | Recommended                          | `dc/dc_boot.bin`, `dc/dc_flash.bin`         | Goes in a `dc` subfolder. Without it Flycast's built-in BIOS boots most games.                  |
 | Amiga (PUAE)                               | Recommended                          | A Kickstart ROM whose name starts with `kick` or `amiga-os-` (or contains `kickstart`) | Without one it starts on the free AROS. WHDLoad sets and many games need a real Kickstart. |
 | EasyRPG                                    | Some games                           | `rtp/2000`, `rtp/2003` (folders)                                                       | RPG Maker's Run-Time Package. Games that ship their own files need nothing.                |
@@ -131,7 +132,7 @@ DSperate itself builds on two emulators it learned from:
 - [mGBA](https://github.com/mgba-emu/mgba) for GBA, Game Boy and Game Boy Color in RG DS Play.
 - [Tanuki3DS](https://github.com/burhanr13/Tanuki3DS) and [Pocket Native](https://github.com/whovian64/pocket-native) for the Nintendo 3DS.
 - [Ruffle](https://github.com/ruffle-rs/ruffle) for Flash games, with packs from [Flashpoint Archive](https://flashpointarchive.org/).
-- The [libretro](https://www.libretro.com/) project and the authors of every core we ship: FCEUmm, Snes9x, PicoDrive, Beetle PCE Fast, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, Flycast, Fuse, VICE, PUAE, DOSBox Pure, blueMSX, Caprice32, Stella 2014, ProSystem, a5200, Handy, Beetle VB, Beetle WonderSwan, Beetle NeoPop, Gearcoleco, FreeIntv, fake-08, gw-libretro, FinalBurn Neo, MAME 2003-Plus, ScummVM and EasyRPG Player.
+- The [libretro](https://www.libretro.com/) project and the authors of every core we ship: FCEUmm, Snes9x, PicoDrive, Beetle PCE Fast, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, Flycast, YabaSanshiro, Fuse, VICE, PUAE, DOSBox Pure, blueMSX, Caprice32, Stella 2014, ProSystem, a5200, Handy, Beetle VB, Beetle WonderSwan, Beetle NeoPop, Gearcoleco, FreeIntv, fake-08, gw-libretro, FinalBurn Neo, MAME 2003-Plus, ScummVM and EasyRPG Player.
 
 **The system underneath**
 

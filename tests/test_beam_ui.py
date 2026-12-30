@@ -86,7 +86,7 @@ class BeamUITests(unittest.TestCase):
                 str(self.root / 'input.txt'), '--cache-report',
                 str(self.root / 'report.json'), '--rom-dir',
                 str(self.roms), '--music-dir',
-                str(self.music), '--seconds',
+                str(self.music), '--until-idle', '--seconds',
                 str(seconds)
             ],
             cwd=ROOT,

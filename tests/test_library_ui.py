@@ -36,7 +36,7 @@ class LibraryUITests(unittest.TestCase):
                 str(self.data), "--preferences",
                 str(self.prefs), "--state",
                 str(self.state), "--input-script",
-                str(path), "--seconds",
+                str(path), "--until-idle", "--seconds",
                 str(seconds), "--screenshot",
                 str(self.bmp), *extra
             ],
@@ -154,9 +154,9 @@ class LibraryUITests(unittest.TestCase):
         self.assertIn("home 1", self.state.read_text().splitlines())
         self.assertFalse((self.data / "session/core.json").exists())
 
-    def test_blank_root_placeholder_tap_does_not_open_selected_settings(self):
+    def test_a_tap_left_of_the_first_tile_goes_round_without_opening_anything(self):
         self.run_ui("20 key Left\n40 key-up Left\n100 click 40 205\n", extra=("--home",))
-        self.assertEqual(self.state.read_text().splitlines(), ['1 0 0 ""', "home 0"])
+        self.assertEqual(self.state.read_text().splitlines(), ['1 0 0 ""', "home 10"])
 
     def test_emulator_choice_is_saved_in_library_settings(self):
         self.prefs.write_text("schema=1\nmode=light\nfont=rounded\ncore=1\n")

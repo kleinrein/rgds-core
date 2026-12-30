@@ -23,7 +23,7 @@ void App::top(SDL_Renderer* r, int y) {
     systems_menu = false;
     home_selected = 1;
     home_bar_focus = -1;
-    preferences.world = worlds[size_t(picker_focus)].id;
+    preferences.world = worlds[size_t(gallery_world(picker_focus))].id;
     select_theme();
     draw_top_panel(r, y);
     home_bar_focus = saved_bar;
@@ -90,6 +90,9 @@ void App::page_top(SDL_Renderer* r, int y) {
     if (vt.open) {
         voice_top(r, y);
         return;
+    }
+    if (home_editing()) {
+        return home_editor_top(r, y);
     }
     if (o.game_menu && settings.page == Page::KidMenu) {
         kid_menu_top(r, y);
@@ -168,7 +171,7 @@ void App::page_top(SDL_Renderer* r, int y) {
         settings_top(r, y);
         return;
     }
-    if (home_menu && preferences.home_layout == 1) {
+    if (lite_home() || (home_menu && preferences.home_layout == 1)) {
         home_column_top(r, y);
         return;
     }
@@ -211,7 +214,11 @@ void App::page_top(SDL_Renderer* r, int y) {
         round_rect(r, 24, y + 84, 592, 316, card_radius, "panel");
         if (home_selected == 0) {
             category_icon(r, 0, 282, y + 162, 76);
-            centered(r, "Settings", y + 261, 2, "ink");
+            centered(r, category_title(0), y + 261, 2, "ink");
+            return;
+        }
+        if (home_selected >= home_pin_base || home_selected == last_played_tile) {
+            home_pin_top(r, y);
             return;
         }
         if (pictochat_at(home_selected)) {
@@ -299,6 +306,9 @@ void App::bottom(SDL_Renderer* r, int y) {
         voice_bottom(r, y);
         return;
     }
+    if (home_editing() && !he.preview) {
+        return home_editor_bottom(r, y);
+    }
     if (o.port_menu && port_idle) {
         port_companion(r, y);
         return;
@@ -368,7 +378,7 @@ void App::bottom(SDL_Renderer* r, int y) {
     }
     if (!probe && settings.page != Page::Library) {
         settings_bottom(r, y);
-        if (!(o.game_menu && menu_status["state"] == "busy")) {
+        if (!lite_settings() && !(o.game_menu && menu_status["state"] == "busy")) {
             settings_footer(r, y);
         }
         if (picker_open || picker_closing()) {
@@ -395,9 +405,9 @@ void App::bottom(SDL_Renderer* r, int y) {
         label(r, "Home / F1 switches probe", 30, y + 410, 16, "muted");
         return;
     }
-    if (home_menu && preferences.home_layout == 1) {
+    if (lite_home() || (home_menu && preferences.home_layout == 1)) {
         home_column_bottom(r, y);
-        if (picker_open || picker_closing()) {
+        if (!he.preview && (picker_open || picker_closing())) {
             render_picker(r, y);
         }
         return;
@@ -524,6 +534,8 @@ void App::bottom(SDL_Renderer* r, int y) {
         return;
     }
     size_t count = navigation_count(), selection = navigation_selected();
+    home_loop();
+    const auto home_ids_now = home_menu ? home_list() : std::vector<size_t>{};
     if (count && !home_menu && browse_layout() == 2) {
         SDL_Rect clip{24, y + LibraryViewport::top, 568, LibraryViewport::height};
         s.RenderSetClipRect(r, &clip);
@@ -616,11 +628,12 @@ void App::bottom(SDL_Renderer* r, int y) {
         for (int tile_pass = 0; tile_pass < 2; tile_pass++) {
             for (int offset = 0; offset < 7; offset++) {
                 const int tile_size = 128, icon_size = 72;
-                int index = first + offset;
+                const int place = first + offset;
+                const int index = carousel.loop ? int(carousel.item(place)) : place;
                 if ((index == int(selection)) != (tile_pass == 1)) {
                     continue;
                 }
-                double distance = index - carousel.position;
+                double distance = place - carousel.position;
                 int x = int(std::round(320 + distance * carousel.item_spacing)) - tile_size / 2;
                 bool selected = index == int(selection);
                 bool pressed = selected && pointer_down && carousel.dragging && !carousel.moved && !carousel.range &&
@@ -678,7 +691,7 @@ void App::bottom(SDL_Renderer* r, int y) {
                         raw_label(r, number, cx - 40, cy + h / 2 - 49, 15, "muted", 80);
                     }
                     if (home_menu) {
-                        category_icon(r, size_t(index), cx - glyph / 2, cy - glyph / 2, glyph);
+                        category_icon(r, home_ids_now[size_t(index)], cx - glyph / 2, cy - glyph / 2, glyph);
                     } else if (systems_menu) {
                         system_icon(r, size_t(index), cx - glyph / 2, cy - glyph / 2, glyph);
                     } else {
@@ -703,9 +716,12 @@ void App::bottom(SDL_Renderer* r, int y) {
                 } else {
                     if (selected) {
                         start_frame(r, x, row, tile_size,
-                                    home_menu || systems_menu || is_tool_entry(model.games[size_t(index)].path)
-                                        ? "OPEN"
-                                        : "PLAY");
+                                    home_menu ? (home_ids_now[size_t(index)] == last_played_tile ||
+                                                         home_game(home_ids_now[size_t(index)])
+                                                     ? "PLAY"
+                                                     : "OPEN")
+                                    : systems_menu || is_tool_entry(model.games[size_t(index)].path) ? "OPEN"
+                                                                                                     : "PLAY");
                     }
                     round_rect(r, x, row + 4, tile_size, tile_size, card_radius, "line");
                     round_rect(r, x, row, tile_size, tile_size, card_radius, "line");
@@ -714,8 +730,8 @@ void App::bottom(SDL_Renderer* r, int y) {
                     rect(r, x + 14, row + tile_size - 6, tile_size - 28, 1, "slot");
                 }
                 if (home_menu) {
-                    category_icon(r, size_t(index), x + (tile_size - icon_size) / 2, row + (tile_size - icon_size) / 2,
-                                  icon_size);
+                    category_icon(r, home_ids_now[size_t(index)], x + (tile_size - icon_size) / 2,
+                                  row + (tile_size - icon_size) / 2, icon_size);
                 } else if (systems_menu) {
                     system_icon(r, size_t(index), x + (tile_size - icon_size) / 2, row + (tile_size - icon_size) / 2,
                                 icon_size);
@@ -739,14 +755,14 @@ void App::bottom(SDL_Renderer* r, int y) {
         // lifts while held, with the position floating above it.
         // Shared hit bounds.
         const auto now_ticks = s.GetTicks();
-        draw_rail(r, y, count, carousel.position,
+        draw_rail(r, y, count, carousel.place(),
                   {rail_press[0].value(now_ticks, preferences.animations),
                    rail_press[1].value(now_ticks, preferences.animations),
                    rail_press[2].value(now_ticks, preferences.animations)},
                   !home_menu && !systems_menu);
     }
 
-    if (picker_open || picker_closing()) {
+    if (!he.preview && (picker_open || picker_closing())) {
         render_picker(r, y);
     }
 }

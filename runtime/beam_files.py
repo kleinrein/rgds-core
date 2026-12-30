@@ -31,7 +31,7 @@ BIOS = {
     Path(name).name.lower(): name
     for name in (
         'scph5501.bin scph5500.bin scph5502.bin syscard3.pce bios_CD_U.bin bios_CD_E.bin bios_CD_J.bin '
-        'colecovision.rom exec.bin grom.bin dc/dc_boot.bin dc/dc_flash.bin 5200.rom lynxboot.img '
+        'colecovision.rom exec.bin grom.bin dc/dc_boot.bin dc/dc_flash.bin saturn_bios.bin sega_101.bin mpr-17933.bin 5200.rom lynxboot.img '
         'bios9.bin bios7.bin dsi_bios9.bin dsi_bios7.bin'
     ).split() + ['7800 BIOS (U).rom']
 }
@@ -45,6 +45,7 @@ LABELS = dict(
     ps2='PlayStation 2',
     zxnext='ZX Spectrum Next',
     dc='Dreamcast',
+    saturn='Saturn',
     md='Mega Drive',
     segacd='Mega-CD',
     pcecd='PC Engine CD',

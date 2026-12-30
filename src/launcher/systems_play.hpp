@@ -43,7 +43,13 @@ void App::open_category() {
     cancel_navigation();
     home_origin = home_selected;
     systems_origin = false;
-    if (home_selected == last_played_tile) {
+    if (home_browsing) {
+        browse_system.clear(); // a system tile narrowed Games to itself
+        home_browsing = false;
+    }
+    if (home_selected >= home_pin_base) {
+        open_home_pin(home_selected);
+    } else if (home_selected == last_played_tile) {
         open_last_played();
     } else if (music_at(home_selected)) {
         open_music();
@@ -139,6 +145,10 @@ void App::refresh_other_systems() {
     apply_visibility();
     if (std::find(listed_systems.begin(), listed_systems.end(), shown_system) == listed_systems.end()) {
         shown_system = "nds";
+    }
+    if (home_menu && !preferences.home_tiles.empty()) { // tiles may have come or gone with their games
+        home_selected = home_fit(home_selected);
+        carousel.reset(navigation_selected());
     }
 }
 
@@ -265,7 +275,11 @@ void App::choose_system(size_t index) {
 }
 
 void App::system_icon(SDL_Renderer* r, size_t index, int x, int y, int size) {
-    const auto& info = system_info(index < listed_systems.size() ? listed_systems[index] : "nds");
+    system_icon(r, index < listed_systems.size() ? listed_systems[index] : std::string("nds"), x, y, size);
+}
+
+void App::system_icon(SDL_Renderer* r, const std::string& system, int x, int y, int size) {
+    const auto& info = system_info(system);
     const std::string id = info.id;
     // Rich style: the system's own drawing (assets/systems/<id>.bmp).
     if (preferences.rich_icons && size >= 24 &&

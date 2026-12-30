@@ -34,7 +34,7 @@ class ControlsSettingsUITests(unittest.TestCase):
             str(self.prefs), '--data',
             str(self.data), '--state',
             str(self.state), '--input-script',
-            str(path), '--seconds',
+            str(path), '--until-idle', '--seconds',
             str(seconds), '--cache-report',
             str(self.report)
         ]

@@ -15,7 +15,7 @@ Settings ticket settings top left 82 82 -83 8 24
 Placeholder ledger settings top left 82 82 -83 8 24
 Confirm ledger settings top left 66 82 -83 8 24
 Timezone ledger clock top left 66 82 -83 8 24
-System ledger settings top left 106 82 -83 8 24
+System ledger system top left 106 82 -83 8 24
 DeviceInfo ledger display top left 82 82 -83 8 24
 Maintenance ledger update top left 82 82 -83 8 24
 Startup ledger play top left 82 82 -83 8 24
@@ -31,18 +31,18 @@ Appearance ledger palette top left 82 82 -83 8 24
 
 # power
 Power ledger power top left 120 82 -83 8 24
-BatteryHealth ledger power top left 120 82 -83 8 24
+BatteryHealth ledger battery top left 120 82 -83 8 24
 
 # sound
 Sound ledger sound top left 106 82 -83 8 24
 MenuSounds ledger music top left 120 82 -83 8 24
-Haptics ledger motion top left 120 82 -83 8 24
-Microphone ledger sound top left 120 82 -83 8 24
+Haptics ledger vibrate top left 120 82 -83 8 24
+Microphone ledger microphone top left 120 82 -83 8 24
 
 # control
-Controls ledger games top left 106 82 -83 8 24
-DSControls ledger games top left 120 82 -83 8 24
-StickCalibration ledger games top left 120 82 -83 8 24
+Controls ledger controls top left 106 82 -83 8 24
+DSControls ledger controls top left 120 82 -83 8 24
+StickCalibration ledger controls top left 120 82 -83 8 24
 
 # network
 Network ledger wifi top left 66 82 -83 8 24
@@ -70,12 +70,12 @@ GameSwitcher ledger games top left 82 82 -83 8 24
 Rewind ledger motion top left 82 82 -83 8 24
 Cheats ledger game top left 66 82 -83 8 24
 GameInfo ledger game top left 66 82 -83 8 24
-SaveGallery ledger files top left 82 82 -83 8 24
+SaveGallery ledger save top left 82 82 -83 8 24
 EmulatorOptions ledger settings top left 82 82 -83 8 24
 Graphics ledger display top left 82 82 -83 8 24
 PlayGraphics ledger display top left 82 82 -83 8 24
-ShaderPicker ledger display top left 82 82 -83 8 24
-ApplyShader ledger display top left 82 82 -83 8 24
+ShaderPicker ledger shader top left 82 82 -83 8 24
+ApplyShader ledger shader top left 82 82 -83 8 24
 KidMenu ledger games top left 82 82 -83 8 24
 
 # album
@@ -119,7 +119,7 @@ Home ledger globe top left 82 82 -83 8 24
 Videos ledger play top left 82 82 -83 8 24
 
 # books
-Books ledger library top left 82 82 -83 8 24
+Books ledger book top left 82 82 -83 8 24
 
 # activity
 Activity ledger heart top left 82 82 -83 8 24

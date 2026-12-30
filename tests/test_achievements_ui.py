@@ -56,7 +56,7 @@ class AchievementsPageTests(unittest.TestCase):
                 str(self.data), "--preferences",
                 str(self.prefs), "--state",
                 str(self.state), "--input-script",
-                str(path), "--seconds",
+                str(path), "--until-idle", "--seconds",
                 str(seconds), "--settings", "--section", "achievements"
             ],
             cwd=ROOT,

@@ -117,8 +117,8 @@ void App::start_view_motion(Uint32 now, ViewTravel route) {
 void App::capture_view_for_input(const SDL_Event& e) {
     // The input on the Animations page may turn transitions on. Capture
     // the old switch state so a layered style can preview that first change.
-    if (signature_picker() || (!view_transitions_enabled() && settings.page != Page::Motion) || !layered(preferences.view_style) ||
-        view_canvas_failed || view_motion.running || surfaces.empty()) {
+    if (signature_picker() || (!view_transitions_enabled() && settings.page != Page::Motion) ||
+        !layered(preferences.view_style) || view_canvas_failed || view_motion.running || surfaces.empty()) {
         return;
     }
     const bool trigger = e.type == SDL_KEYDOWN || e.type == SDL_JOYBUTTONDOWN ||
@@ -164,7 +164,12 @@ void App::sync_view_motion(Uint32 now) {
         view_canvas_failed = false;
         last_view_style = preferences.view_style;
     }
+    if (settings.page == Page::Settings && settings.from_tile) {
+        settings.page = Page::Library; // a page's own tile leads straight back to Home
+        home_menu = true;
+    }
     if (settings.page == Page::Library) {
+        settings.from_tile = false;
         settings.from_home = false; // however Home was reached again
     }
     // Home, the systems carousel and a system's games are three levels of one stack, so each step in travels

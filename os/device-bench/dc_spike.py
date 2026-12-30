@@ -1,5 +1,6 @@
 # Dreamcast spike on RG DS OS (docs/PLAY_CORES.md#dreamcast): one game through this checkout's runtime and player, with
-# Flycast from the spike folder, on a userdata of its own (never the owner's /data/rgds/userdata).
+# Flycast from the spike folder, on a userdata of its own (never the owner's /data/rgds/userdata). A Saturn disc in a
+# Saturn folder runs the same way with yabasanshiro_libretro.so (docs/PLAY_CORES.md#saturn).
 #
 #   sh session_hold.sh on
 #   python3 dc_spike.py ROM SECONDS [FRESH=1] [VAR=VALUE ...]   (VAR=VALUE goes into the player's environment,
@@ -7,7 +8,7 @@
 #   sh session_hold.sh off
 #
 # The spike folder (this file's) holds runtime/ (a copy of the checkout's), rgds-play (tools/build_play.py device) and
-# flycast_libretro.so. Prints the player's log lines as they come, then the peak resident memory of the player.
+# the core. Prints the player's log lines as they come, then the peak resident memory of the player.
 import os
 import subprocess
 import sys
@@ -36,10 +37,12 @@ cores = Path("/run/rgds/dc-spike-cores")
 cores.mkdir(parents=True, exist_ok=True)
 for core in Path("/usr/lib/libretro").glob("*_libretro.so"):
     if not (cores / core.name).is_symlink(): (cores / core.name).symlink_to(core)
-# The spike's Flycast always, also where the image has one of its own (it does since 0.9.1-os8974f5f1: runs on
+# The spike's core always, also where the image has one of its own (it does since 0.9.1-os8974f5f1: runs on
 # 2026-11-20 measured the image's unpatched core by mistake until this replaced the link).
-(cores / "flycast_libretro.so").unlink(missing_ok=True)
-(cores / "flycast_libretro.so").symlink_to(spike / "flycast_libretro.so")
+for name in ("flycast_libretro.so", "yabasanshiro_libretro.so"):
+    if (spike / name).is_file():
+        (cores / name).unlink(missing_ok=True)
+        (cores / name).symlink_to(spike / name)
 data = spike / "userdata"
 (data / "session").mkdir(parents=True, exist_ok=True)
 
@@ -53,7 +56,10 @@ import activate  # noqa: E402
 # bind mount over the release's rgds-play (2026-11-23) made it refuse every spike launch.
 activate.verify_engine = lambda *args, **kwargs: None
 
-if play_options.system_of(rom) != "dc": raise SystemExit(f"{rom} is not a Dreamcast game to this runtime")
+system = play_options.system_of(rom)
+if system not in ("dc", "saturn"): raise SystemExit(f"{rom} is not a Dreamcast or Saturn game to this runtime")
+if not (spike / f"{play_options.LIBRETRO_CORES[system]}_libretro.so").is_file():
+    raise SystemExit(f"{play_options.LIBRETRO_CORES[system]}_libretro.so is not in {spike}")
 plan = emulators.launch_plan("rgds-play", release, data, rom, fresh_start=fresh)
 plan["command"][0] = str(spike / "rgds-play")
 plan["env"].update(RGDS_PLAY_PROFILE="1", RGDS_RUMBLE="0")  # no vibration in test runs (VAR= RGDS_RUMBLE=N to feel it)

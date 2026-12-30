@@ -2,7 +2,8 @@
 """Run the Python test suite (tests/test_*.py) in parallel worker processes.
 
 Each test class runs in its own `python -m unittest` process with its own TMPDIR, and the classes are spread over
--j workers, slowest first (timings from the last run are kept in build/test-times.json). Every process gets
+-j workers, slowest first (timings from the last run are kept in build/test-times.json). A class that took longer than
+PART_SECONDS is dealt out over several processes, so one long class does not hold up the whole run. Every process gets
 SDL_AUDIODRIVER=dummy: under load the first menu sound otherwise blocks CoreAudio long enough for scripted keys to
 be dropped, which shows up as false UI failures.
 
@@ -47,6 +48,8 @@ NEEDS_SHADERS = ["shader_pixels", "shader_preview_validation"]
 SLOW = ["portmaster"]
 # A class that hangs is killed after this long and reported as an error.
 UNIT_TIMEOUT = 900
+# A class is split into parts of about this long
+PART_SECONDS = 30
 
 SUMMARY_LINE = re.compile(r"^(?:FAIL|ERROR): (\S+) \(([^)]+)\)", re.M)
 RAN_LINE = re.compile(r"^Ran (\d+) tests? in", re.M)
@@ -59,6 +62,12 @@ class Unit:
     name: str
     module: str
     estimate: float = 0.0
+    tests: list[str] = field(default_factory=list)  # one part of a split class; empty = all of it
+    part: str = ""
+
+    @property
+    def label(self) -> str:
+        return self.name + self.part
 
 
 @dataclass
@@ -87,13 +96,25 @@ def modules(filters: list[str], exclude: list[str]) -> list[str]:
     return names
 
 
-def classes(module: str) -> list[str]:
-    """The test classes in a module, in file order; [] when the module does not import (run it whole instead)."""
+def splittable(cls: type) -> bool:
+    """Costly shared setup would run once per part, so such a class stays whole. tools/build_apps.py is the
+    exception: it builds an app once and only checks it after that. A class whose tests cannot run beside each
+    other, such as over a fixed network port, says ONE_PROCESS = True."""
+    module = sys.modules[cls.__module__]
+    shared = cls.setUpClass.__func__ is not unittest.TestCase.setUpClass.__func__ or hasattr(module, "setUpModule")
+    if getattr(cls, "ONE_PROCESS", False):
+        return False
+    return not shared or "tools/build_apps.py" in Path(module.__file__).read_text()
+
+
+def classes(module: str) -> dict[str, list[str]]:
+    """The test classes in a module, in file order, with their tests when the class may be split; {} when the module
+    does not import (run it whole instead)."""
     try:
         suite = unittest.defaultTestLoader.loadTestsFromName(module)
     except Exception:
-        return []
-    found: list[str] = []
+        return {}
+    found: dict[str, list[str]] = {}
 
     def walk(item):
         if isinstance(item, unittest.TestSuite):
@@ -106,14 +127,23 @@ def classes(module: str) -> list[str]:
                 found.clear()
                 raise StopIteration
             name = f"{module}.{cls.__qualname__}"
-            if name not in found:
-                found.append(name)
+            tests = found.setdefault(name, [])
+            if splittable(cls):
+                tests.append(item._testMethodName)
 
     try:
         walk(suite)
     except StopIteration:
-        return []
+        return {}
     return found
+
+
+def parts(name: str, module: str, tests: list[str], estimate: float) -> list[Unit]:
+    count = min(len(tests), round(estimate / PART_SECONDS))
+    if count < 2:
+        return [Unit(name, module, estimate)]
+    # dealt like cards: neighbouring tests tend to be alike, and so equally slow
+    return [Unit(name, module, estimate / count, tests[i::count], f" [{i + 1}/{count}]") for i in range(count)]
 
 
 def plan(names: list[str], times: dict[str, float]) -> list[Unit]:
@@ -121,8 +151,8 @@ def plan(names: list[str], times: dict[str, float]) -> list[Unit]:
     units: list[Unit] = []
     for module in names:
         found = classes(module)
-        for name in found or [module]:
-            units.append(Unit(name, module, times.get(name, 5.0)))
+        for name, tests in (found or {module: []}).items():
+            units += parts(name, module, tests, times.get(name, 5.0))
     # longest first so the slow classes do not start last and stretch the wall time
     units.sort(key=lambda unit: -unit.estimate)
     return units
@@ -144,7 +174,8 @@ def environment(tmp: Path) -> dict[str, str]:
 def run(unit: Unit, scratch: Path, verbose: bool) -> Outcome:
     # Short: macOS limits a socket path to 104 bytes, and tests bind sockets in TMPDIR (Beam, Nearby)
     tmp = Path(tempfile.mkdtemp(prefix="u", dir=scratch))
-    command = [sys.executable, "-m", "unittest"] + (["-v"] if verbose else []) + [unit.name]
+    command = [sys.executable, "-m", "unittest"] + (["-v"] if verbose else [])
+    command += [f"{unit.name}.{test}" for test in unit.tests] or [unit.name]
     start = time.monotonic()
     timed_out = False
     try:
@@ -178,9 +209,9 @@ def run(unit: Unit, scratch: Path, verbose: bool) -> Outcome:
     ]
     if not outcome.ok:
         if not outcome.failed:
-            outcome.failed = [unit.name + (" (timed out)" if timed_out else " (exit %d)" % returncode)]
+            outcome.failed = [unit.label + (" (timed out)" if timed_out else " (exit %d)" % returncode)]
         LOGS.mkdir(parents=True, exist_ok=True)
-        outcome.log = LOGS / f"{unit.name}.log"
+        outcome.log = LOGS / f"{unit.name}{unit.part.replace('/', 'of').replace(' ', '')}.log"
         outcome.log.write_text(" ".join(command) + "\n\n" + output)
     return outcome
 
@@ -221,14 +252,17 @@ def main() -> int:
     units = plan(modules(args.filters, exclude), times)
     if args.list:
         for unit in units:
-            print(f"{unit.estimate:7.1f}  {unit.name}")
+            print(f"{unit.estimate:7.1f}  {unit.label}")
         return 0
     if not units:
         print("no test modules matched", file=sys.stderr)
         return 2
 
     jobs = max(1, args.jobs)
-    print(f"{len(units)} test classes from {len({u.module for u in units})} modules on {jobs} workers", flush=True)
+    print(
+        f"{len({u.name for u in units})} test classes from {len({u.module for u in units})} modules in {len(units)} parts on {jobs} workers",
+        flush=True
+    )
     if LOGS.exists():
         shutil.rmtree(LOGS, ignore_errors=True)
     # /tmp rather than macOS's long /var/folders/... TMPDIR, for the same socket-path limit
@@ -239,15 +273,19 @@ def main() -> int:
     try:
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             futures = [pool.submit(run, unit, scratch, args.verbose) for unit in units]
-            for future in as_completed(futures):
-                outcome = future.result()
-                with lock:
-                    outcomes.append(outcome)
-                    mark = "ok  " if outcome.ok else "FAIL"
-                    print(
-                        f"[{len(outcomes):4}/{len(units)}] {mark} {outcome.seconds:6.1f}s  {outcome.unit.name}",
-                        flush=True
-                    )
+            try:
+                for future in as_completed(futures):
+                    outcome = future.result()
+                    with lock:
+                        outcomes.append(outcome)
+                        mark = "ok  " if outcome.ok else "FAIL"
+                        print(
+                            f"[{len(outcomes):4}/{len(units)}] {mark} {outcome.seconds:6.1f}s  {outcome.unit.label}",
+                            flush=True
+                        )
+            except KeyboardInterrupt:
+                pool.shutdown(wait=False, cancel_futures=True)  # not the whole queue first
+                raise
     except KeyboardInterrupt:
         print("\ninterrupted", file=sys.stderr)
         return 130
@@ -256,7 +294,10 @@ def main() -> int:
     wall = time.monotonic() - start
 
     # keep the timings for the next run's ordering (merged, so a filtered run does not forget the rest)
-    times.update({o.unit.name: round(o.seconds, 2) for o in outcomes})
+    spent: dict[str, float] = {}
+    for o in outcomes:
+        spent[o.unit.name] = spent.get(o.unit.name, 0.0) + o.seconds
+    times.update({name: round(seconds, 2) for name, seconds in spent.items()})
     TIMES.parent.mkdir(parents=True, exist_ok=True)
     TIMES.write_text(json.dumps(dict(sorted(times.items())), indent=1) + "\n")
 
@@ -266,12 +307,12 @@ def main() -> int:
     cpu = sum(o.seconds for o in outcomes)
     print()
     print("slowest classes:")
-    for o in sorted(outcomes, key=lambda o: -o.seconds)[:8]:
-        print(f"  {o.seconds:6.1f}s  {o.unit.name}")
+    for name, seconds in sorted(spent.items(), key=lambda item: -item[1])[:8]:
+        print(f"  {seconds:6.1f}s  {name}")
     if bad:
         print()
-        print(f"failing ({sum(len(o.failed) for o in bad)} tests in {len(bad)} classes):")
-        for o in sorted(bad, key=lambda o: o.unit.name):
+        print(f"failing ({sum(len(o.failed) for o in bad)} tests in {len({o.unit.name for o in bad})} classes):")
+        for o in sorted(bad, key=lambda o: o.unit.label):
             for test in o.failed:
                 print(f"  {test}")
             print(f"    log: {o.log.relative_to(ROOT)}")

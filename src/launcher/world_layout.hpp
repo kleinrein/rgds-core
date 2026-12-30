@@ -1,23 +1,9 @@
 #pragma once
 
-// Spatial views keep the pack's reading order. Resume has its own position,
-// and the remaining places are filled only by apps available to this profile.
-std::vector<App::HomeTile> App::arranged_tiles(const std::vector<size_t>& apps) const {
+// The tiles in the pack's own places: one page of them, or for the covers all.
+std::vector<App::HomeTile> App::arranged_tiles(const std::vector<size_t>& ids) const {
     using H = World::HomeView;
     const H view = world().home_view;
-    std::vector<size_t> ids;
-    for (const auto& row : world().rows) {
-        for (int id : row.slots) {
-            if (id >= 0) {
-                ids.push_back(size_t(id));
-            }
-        }
-    }
-    if (ids.empty()) {
-        ids = {1, 2, 3, 0};
-    }
-    ids.push_back(last_played_tile);
-    ids.insert(ids.end(), apps.begin(), apps.end());
     const int count = int(ids.size());
     const int active = int(std::find(ids.begin(), ids.end(), home_selected) - ids.begin());
     std::vector<HomeTile> tiles;
@@ -39,10 +25,11 @@ std::vector<App::HomeTile> App::arranged_tiles(const std::vector<size_t>& apps) 
         } else if (view == H::Directory) {
             b = {16, 9 + i * 44, 372, 43};
         } else {
-            const auto& point = world().positions[size_t(i)];
+            const auto& point = world().positions.at(size_t(i));
             b = {point.x - 70, point.y - 50, 140, 100};
         }
-        tiles.push_back({b, ids[size_t(i)], world().positions[size_t(i)].angle});
+        const bool placed = size_t(i) < world().positions.size();
+        tiles.push_back({b, ids[size_t(i)], placed ? world().positions[size_t(i)].angle : 0});
     }
     return tiles;
 }
@@ -63,6 +50,9 @@ bool App::arranged_move(int code) {
     } else {
         next = world().neighbour(current, code, n);
     }
+    if (horizontal && next == current && home_turn(code ? 1 : -1, tiles[size_t(current)].box)) {
+        return true;
+    }
     if (down && next == current) {
         home_bar_focus = 0;
         dirty = true;
@@ -71,7 +61,7 @@ bool App::arranged_move(int code) {
             pearl_shift = code ? 70 : -70;
             pearl_at = s.GetTicks();
         }
-        select_navigation(tiles[size_t(next)].index, false);
+        select_tile(tiles[size_t(next)].index, false);
     }
     return true;
 }
@@ -80,7 +70,12 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
     using H = World::HomeView;
     const auto view = world().home_view;
     const bool records = view == H::Records;
-    const int count = int(tiles.size());
+    const int count = int(tiles.size()), all = int(home_list().size());
+    const int before = home_paged() ? int(home_position() / home_page_size * home_page_size) : 0;
+    auto number = [&](int i) {
+        const auto text = std::to_string(before + i + 1);
+        return text.size() < 2 ? "0" + text : text;
+    };
     if (view == H::Directory) {
         rect(r, 10, y + 5, 385, 401, "background");
         rect(r, 396, y + 7, 2, 393, "line");
@@ -143,13 +138,13 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
             }
             const char* ink = focus ? "on_accent" : "ink";
             rect(r, 37, cy, 21, 2, focus ? ink : "line");
-            raw_label(r, "0" + std::to_string(i + 1), 69, cy - 11, 16, focus ? ink : "muted", 32);
+            raw_label(r, number(i), 69, cy - 11, 16, focus ? ink : "muted", 32);
             raw_label(r, title + "/", 112, centred_label_y(title, 21, cy), 21, ink, 248);
             if (focus) {
                 rect(r, 360, cy + 7, 12, 3, ink);
                 icon(511, y + 165, 124);
                 label_at(512, y + 265, 22, 217, "accent");
-                const auto pos = std::to_string(i + 1) + " / " + std::to_string(count);
+                const auto pos = std::to_string(before + i + 1) + " / " + std::to_string(all);
                 raw_label(r, pos, 512 - label_width(pos, 16, false) / 2, y + 304, 16, "muted", 150);
             }
         } else if (view == H::Negative || view == H::Letters || view == H::GridStart) {
@@ -159,7 +154,7 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
                     chat_brackets(r, cx - 92, cy - 46, 184, 91, theme.at("accent"), 4);
                 }
                 icon(cx - 55, cy - lift, 55);
-                raw_label(r, "0" + std::to_string(i + 1), cx - 19, cy - 32, 14, "accent", 50);
+                raw_label(r, number(i), cx - 19, cy - 32, 14, "accent", 50);
                 raw_label(r, title, cx - 19, cy, 17, "ink", 107);
             } else if (view == H::Letters) {
                 icon(cx + 42, cy - 17 - lift, 65);
@@ -223,7 +218,7 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
                     chat_brackets(r, b.x, top, b.w, b.h - 4, theme.at("ink"), 4);
                 }
             } else {
-                raw_label(r, "0" + std::to_string(i + 1), b.x + 17, top + 10, 20, "background", 52);
+                raw_label(r, number(i), b.x + 17, top + 10, 20, "background", 52);
                 for (int j = 0; j < 5; ++j) {
                     rect(r, b.x + 8, top + 57 + j * 12, b.w - 8, 6, "background");
                 }
@@ -278,9 +273,12 @@ void App::arranged_home(SDL_Renderer* r, int y, const std::vector<HomeTile>& til
             s.SetRenderTarget(r, previous);
             s.RenderCopyEx(r, tile_canvas, nullptr, &dst, tiles[i].angle, nullptr, SDL_FLIP_NONE);
         }
-        if (world().browse_covers()) {
-            const int x = 320 + (2 * i + 1 - count) * 14;
-            rect(r, x - 10, y + 385, 20, 5, current ? "accent" : "line");
+    }
+    if (world().browse_covers()) { // a mark for every cover, those out of sight too
+        const int half = std::min(14, 304 / count), wide = std::max(4, 2 * half - 8);
+        for (int i = 0; i < count; ++i) {
+            const int x = 320 + (2 * i + 1 - count) * half;
+            rect(r, x - wide / 2, y + 385, wide, 5, tiles[size_t(i)].index == home_selected ? "accent" : "line");
         }
     }
 }
@@ -437,7 +435,8 @@ void App::menu_entry(SDL_Renderer* r, SDL_Rect b, int slot, const std::string& t
             rect(r, x, y, w, h, "accent");
         }
         raw_label(r, focus ? ">_" : "./", x + 8, cy - 12, 18, focus ? "on_accent" : "line", 28);
-        caption(x + 43, cy, w - 86, 18, focus ? "on_accent" : "ink");
+        icon(x + 54, cy, 42);
+        caption(x + 82, cy, w - 124, 18, focus ? "on_accent" : "ink");
         raw_label(r, number, x + w - 35, cy - 10, 15, focus ? "on_accent" : "muted", 32);
     } else if (view == M::Journal) {
         rect(r, x, y + h - 1, w - 10, 1, "line");
@@ -473,15 +472,16 @@ void App::menu_entry(SDL_Renderer* r, SDL_Rect b, int slot, const std::string& t
         caption(x + 3, y + 91, w - 6, 17, ink, true);
     } else if (view == M::Mixer) {
         rect(r, x, y, w - 2, h, face);
-        const int level = focus ? 28 + int(6 * world_pop()) : 82;
-        rect(r, cx - 4, y + 15, 8, 94, "background");
+        const int level = focus ? 17 + int(6 * world_pop()) : 55;
+        rect(r, cx - 4, y + 9, 8, 68, "background");
         for (int j = 0; j < 9; ++j) {
-            rect(r, cx - 24, y + 19 + j * 10, j % 2 ? 8 : 14, 2, "line");
-            blend_rect(r, cx + 20, y + 19 + j * 10, 9, 6, theme.at(j * 10 + 19 >= level ? "accent" : "line"), 225);
+            const int tick = 11 + j * 8;
+            rect(r, cx - 24, y + tick, j % 2 ? 8 : 14, 2, "line");
+            blend_rect(r, cx + 20, y + tick, 9, 5, theme.at(tick >= level ? "accent" : "line"), 225);
         }
         round_rect(r, cx - 19, y + level, 38, 18, 3, ink);
         rect(r, cx - 18, y + level + 7, 36, 3, "background");
-        icon(cx, y + 121, 24);
+        icon(cx, y + 109, 54);
         caption(x + 2, y + 149, w - 5, 15, ink, true);
     } else if (view == M::Market) {
         rect(r, x, y + 4, w, h - 7, "slot");

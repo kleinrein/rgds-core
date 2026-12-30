@@ -50,7 +50,7 @@ class GamesCardUITests(unittest.TestCase):
                 str(self.data), '--rom-dir',
                 str(self.roms / 'nds'), '--system-dir', 'snes=' + str(self.roms / 'snes'), '--games-card',
                 str(self.state), '--input-script',
-                str(self.data / 'input'), '--seconds',
+                str(self.data / 'input'), '--until-idle', '--seconds',
                 str(seconds), '--cache-report',
                 str(self.data / 'report.json')
             ],

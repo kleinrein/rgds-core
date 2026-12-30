@@ -34,6 +34,8 @@ TO_ADDONS = TO_OPTIONS + '1500 key Return\n'
 
 @unittest.skipUnless(BINARY.exists(), 'Build host launcher first')
 class CtrAddonsUITests(unittest.TestCase):
+    ONE_PROCESS = True  # Add files has three network ports to choose from (tools/test.py)
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix='rgct')).resolve()
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -76,7 +78,7 @@ class CtrAddonsUITests(unittest.TestCase):
         if scale: env['RGDS_PREVIEW_SCALE'] = scale
         return env
 
-    def run_ui(self, script, seconds=3, scale=None, menu=False):
+    def run_ui(self, script, seconds=3, scale=None, menu=False, idle=True):
         (self.root / 'input').write_text(script)
         where = ['--game-menu', '--game-core', 'rgds-play', '--game-rom', str(self.rom), '--game-system', '3ds'] if menu \
             else ['--library', '--rom-dir', str(self.root / 'roms'), '--system-dir', f'3ds={self.games}']
@@ -88,7 +90,7 @@ class CtrAddonsUITests(unittest.TestCase):
                 str(self.root / 'state'), '--input-script',
                 str(self.root / 'input'), '--cache-report',
                 str(self.root / 'report.json'), '--screenshot',
-                str(self.root / 'screen.bmp'), '--seconds',
+                str(self.root / 'screen.bmp'), *(['--until-idle'] if idle else []), '--seconds',
                 str(seconds)
             ],
             cwd=ROOT,
@@ -240,7 +242,7 @@ class CtrAddonsUITests(unittest.TestCase):
         phone = threading.Thread(target=self.send, args=(name, content, done, size), daemon=True)
         phone.start()
         # Add files is the last row, and here the only one
-        report = self.run_ui(TO_ADDONS + '1900 key Down\n2100 key Return\n' + then, 5.4)
+        report = self.run_ui(TO_ADDONS + '1900 key Down\n2100 key Return\n' + then, 5.4, idle=False)
         phone.join(5)
         self.assertTrue(done)
         self.library_count = report['library_count']

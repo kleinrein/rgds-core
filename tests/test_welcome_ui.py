@@ -25,7 +25,7 @@ class WelcomeTests(unittest.TestCase):
             str(BINARY), '--preview', '--boot-startup', '--data',
             str(self.data), '--input-script',
             str(self.data / 'input.txt'), '--cache-report',
-            str(self.data / 'report.json'), '--seconds',
+            str(self.data / 'report.json'), '--until-idle', '--seconds',
             str(seconds)
         ]
         if first_run:

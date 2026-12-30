@@ -15,7 +15,7 @@ Settings cove settings top center 82 85 -24 48 21
 Placeholder cove settings top center 82 85 -24 48 21
 Confirm cove settings top center 66 85 -24 48 21
 Timezone cove clock top center 66 85 -24 48 21
-System cove settings top center 118 85 -24 48 21
+System cove system top center 118 85 -24 48 21
 DeviceInfo cove display top center 82 85 -24 48 21
 Maintenance cove update top center 82 85 -24 48 21
 Startup cove play top center 82 85 -24 48 21
@@ -31,18 +31,18 @@ Appearance cove palette top center 82 85 -24 48 21
 
 # power
 Power cove power top center 120 85 -24 48 21
-BatteryHealth cove power top center 120 85 -24 48 21
+BatteryHealth cove battery top center 120 85 -24 48 21
 
 # sound
 Sound cove sound top center 118 85 -24 48 21
 MenuSounds cove music top center 120 85 -24 48 21
-Haptics cove motion top center 120 85 -24 48 21
-Microphone cove sound top center 120 85 -24 48 21
+Haptics cove vibrate top center 120 85 -24 48 21
+Microphone cove microphone top center 120 85 -24 48 21
 
 # control
-Controls cove games top center 118 85 -24 48 21
-DSControls cove games top center 120 85 -24 48 21
-StickCalibration cove games top center 120 85 -24 48 21
+Controls cove controls top center 118 85 -24 48 21
+DSControls cove controls top center 120 85 -24 48 21
+StickCalibration cove controls top center 120 85 -24 48 21
 
 # network
 Network cove wifi top left 66 85 -24 48 21
@@ -70,12 +70,12 @@ GameSwitcher cove games top center 82 85 -24 48 21
 Rewind cove motion top center 82 85 -24 48 21
 Cheats cove game top center 66 85 -24 48 21
 GameInfo cove game top center 66 85 -24 48 21
-SaveGallery cove files top center 82 85 -24 48 21
+SaveGallery cove save top center 82 85 -24 48 21
 EmulatorOptions cove settings top center 82 85 -24 48 21
 Graphics cove display top center 82 85 -24 48 21
 PlayGraphics cove display top center 82 85 -24 48 21
-ShaderPicker cove display top center 82 85 -24 48 21
-ApplyShader cove display top center 82 85 -24 48 21
+ShaderPicker cove shader top center 82 85 -24 48 21
+ApplyShader cove shader top center 82 85 -24 48 21
 KidMenu cove games top center 82 85 -24 48 21
 
 # album
@@ -119,7 +119,7 @@ Home cove globe top center 82 85 -24 48 21
 Videos cove play top center 82 85 -24 48 21
 
 # books
-Books cove library top center 82 85 -24 48 21
+Books cove book top center 82 85 -24 48 21
 
 # activity
 Activity cove heart top center 82 85 -24 48 21

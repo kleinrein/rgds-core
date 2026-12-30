@@ -48,7 +48,7 @@ class MenuMusicUITests(unittest.TestCase):
                 str(self.root), '--state',
                 str(self.root / 'state'), '--input-script',
                 str(self.root / 'input'), '--cache-report',
-                str(self.root / 'report'), '--seconds',
+                str(self.root / 'report'), '--until-idle', '--seconds',
                 str(seconds), *entry
             ],
             cwd=ROOT,

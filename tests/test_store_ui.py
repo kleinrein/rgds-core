@@ -137,7 +137,7 @@ class StoreUiTests(unittest.TestCase):
             str(BINARY), '--preview', '--data',
             str(self.data), '--state',
             str(self.root / 'state'), '--input-script',
-            str(self.root / 'input'), '--seconds',
+            str(self.root / 'input'), '--until-idle', '--seconds',
             str(seconds), '--cache-report',
             str(self.root / 'report')
         ]

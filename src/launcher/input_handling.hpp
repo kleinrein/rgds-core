@@ -38,6 +38,10 @@ void App::action(int code) {
         voice_action(code);
         return;
     }
+    if (home_editing() && !picker_open) {
+        home_editor_action(code);
+        return;
+    }
     brightness_drag = false;
     volume_drag = false;
     last_activity = s.GetTicks();
@@ -120,6 +124,9 @@ void App::action(int code) {
             menu_request(settings.focus == 0 ? "resume" : "switch:" + std::to_string(settings.focus));
         }
         dirty = true;
+        return;
+    }
+    if (world_visible() && world().lite && lite_key(code)) {
         return;
     }
     if (world_board() && board_move(code)) {
@@ -740,6 +747,12 @@ void App::action(int code) {
                 if (code == 2) {
                     open_game_visibility();
                 }
+            } else if (settings.focus == game_home_row()) {
+                if (code == 0 || code == 1 || code == 2) {
+                    if (code == 2 || game_on_home() != (code == 1)) {
+                        toggle_game_on_home();
+                    }
+                }
             } else if (settings.focus == game_play_row()) {
                 if (code == 0 || code == 1 || code == 2) {
                     ds_settings = fields(player_item_folder(model.selected) / "ds-input.ini");
@@ -1033,6 +1046,8 @@ void App::action(int code) {
         }
     } else if (code == 11 && !home_menu) {
         open_game_options();
+    } else if (code == 11) {
+        home_editor_open();
     } else if (code == 12 && !home_menu && !systems_menu) {
         choose_library_view();
     } else if (code == 12 && home_menu) {
@@ -1062,6 +1077,9 @@ void App::touch(int x, int y) {
     }
     if (filter_sheet_active()) {
         filter_sheet_touch(x, y);
+        return;
+    }
+    if (world_visible() && world().lite && lite_touch(x, y)) {
         return;
     }
     if (settings.page == Page::KidHome) {
@@ -1520,6 +1538,18 @@ void App::pointer_begin(int x, int y) {
         return;
     }
 
+    if (home_editing() && !picker_open) { // no edge gestures: a tile may be dragged anywhere
+        view_motion.stop();
+        view_touch_dx = view_touch_dy = 0;
+        contact_x = down_x = x;
+        contact_y = down_y = y;
+        pointer_down = true;
+        touch_tail = false;
+        pointer_at = s.GetTicks();
+        edge_gesture = EdgeGesture::None;
+        home_editor_press(x, y);
+        return;
+    }
     if (vt.open && !picker_open) {
         view_touch_dx = view_touch_dy = 0;
         contact_x = down_x = x;
@@ -1618,6 +1648,9 @@ void App::pointer_begin(int x, int y) {
     view_motion.stop();
     // A finger stops whatever was still coasting or settling; the page under a departing gesture keeps leaving.
     list_motion.stop();
+    if (picker_open && gallery_sheet() && picker_motion.settling) {
+        scroll_picker(gallery_offset());
+    }
     picker_motion.stop();
     filter_motion.stop();
     browser_motion.stop();
@@ -1641,6 +1674,8 @@ void App::pointer_begin(int x, int y) {
     list_touch = list_swipe = tap_pending = false;
     down_x = x;
     down_y = y;
+    home_swipe = false;
+    home_loop();
     pressed_game = navigation_selected();
     pointer_at = s.GetTicks();
     hold_felt = false;
@@ -1669,7 +1704,7 @@ void App::pointer_begin(int x, int y) {
         if (picker_scrollable() && y >= picker_top() + 64 && y < picker_top() + 64 + picker_height()) {
             picker_scroll_start = picker_scroll;
             picker_motion.begin(pointer_at, picker_scroll);
-            if (picker_max_scroll() > 0 && x >= 572 && x < 604) {
+            if (picker_max_scroll() > 0 && picker_on_rail(x)) {
                 tap_pending = false;
                 picker_rail = true;
                 picker_motion.stop(); // the thumb places the list; nothing to release
@@ -1678,7 +1713,7 @@ void App::pointer_begin(int x, int y) {
                 scroll_cue_at = s.GetTicks();
                 micro_until = scroll_cue_at + 90;
                 seek_picker(y);
-            } else if (x >= 40 && x < 560) {
+            } else if (gallery_sheet() || (x >= 40 && x < 560)) {
                 picker_swipe = true;
             }
         }
@@ -1724,8 +1759,12 @@ void App::pointer_begin(int x, int y) {
         tap_pending = true;
         return;
     }
-    if (!probe && home_menu && settings.page == Page::Library && preferences.home_layout == 1) {
+    if (!probe && (lite_home() || lite_settings())) {
         tap_pending = true;
+        return;
+    }
+    if (!probe && home_menu && settings.page == Page::Library && preferences.home_layout == 1) {
+        tap_pending = home_swipe = true;
         return;
     }
     constexpr int arrow_width = RailGeometry::left, right_arrow_x = RailGeometry::left + RailGeometry::width;
@@ -1756,7 +1795,7 @@ void App::pointer_begin(int x, int y) {
         if (carousel.range) {
             auto selected = carousel.drag(x, navigation_count());
             if (home_menu) {
-                home_selected = selected;
+                home_selected = home_list()[selected];
             } else if (systems_menu) {
                 systems_selected = selected;
             } else {
@@ -1861,6 +1900,14 @@ void App::pointer_move(int x, int y) {
             contact_x = x;
             contact_y = y;
             rewind_pointer(x, y, 1);
+        }
+        return;
+    }
+    if (home_editing() && !picker_open) {
+        if (pointer_down) {
+            contact_x = x;
+            contact_y = y;
+            home_editor_drag(x, y);
         }
         return;
     }
@@ -2045,7 +2092,7 @@ void App::pointer_move(int x, int y) {
         carousel.sample(s.GetTicks());
         if (selected != navigation_selected()) {
             if (home_menu) {
-                home_selected = selected;
+                home_selected = home_list()[selected];
             } else if (systems_menu) {
                 systems_selected = selected;
             } else {
@@ -2159,6 +2206,16 @@ void App::pointer_end(int x, int y) {
         pointer_down = false;
         pointer_source = PointerSource::None;
         dirty = true;
+        return;
+    }
+    if (home_editing() && !picker_open) {
+        if (pointer_down) {
+            home_editor_release(x, y);
+            pointer_down = false;
+            pointer_source = PointerSource::None;
+            release_at = s.GetTicks();
+            dirty = true;
+        }
         return;
     }
     if (vt.open && !picker_open) {
@@ -2323,6 +2380,18 @@ void App::pointer_end(int x, int y) {
         brightness_drag = volume_drag = scroll_drag = false;
         return;
     }
+    if (std::exchange(home_swipe, false) && home_menu && preferences.home_layout == 1 &&
+        settings.page == Page::Library && std::abs(x - down_x) >= 60 &&
+        std::abs(x - down_x) > 2 * std::abs(y - down_y)) {
+        // A swipe across the tiles: the next page, or one step along an endless row.
+        const int code = x < down_x ? 1 : 0;
+        if (!home_paged()) {
+            action(code);
+        } else {
+            home_turn(code ? 1 : -1, {0, down_y, 0, 0});
+        }
+        return;
+    }
     if (carousel.dragging) {
         carousel.dragging = false;
         if (carousel.moved || carousel.range) {
@@ -2333,13 +2402,16 @@ void App::pointer_end(int x, int y) {
         long raw = !home_menu && browse_layout() == 1
                        ? cover_hit(x, y)
                        : long(std::llround(carousel.position + (x - 320) / carousel.item_spacing));
+        if (carousel.loop) {
+            raw = long(carousel.item(raw));
+        }
         if (raw < 0 || raw >= long(navigation_count())) {
             carousel.select(navigation_selected(), s.GetTicks());
             dirty = true;
             return;
         }
         size_t index = size_t(raw);
-        bool launch_selected = index == pressed_game && std::abs(carousel.position - index) < 0.08 &&
+        bool launch_selected = index == pressed_game && std::abs(carousel.distance(double(index))) < 0.08 &&
                                y >= LibraryViewport::top && y < LibraryViewport::top + LibraryViewport::height;
         select_navigation(index);
         if (launch_selected) {
@@ -2529,6 +2601,10 @@ void App::handle_input(const SDL_Event& e) {
     }
     if (music_open && (anbernic_key || anbernic_button)) {
         music_action(7);
+        return;
+    }
+    if (home_editing() && !picker_open && (anbernic_key || anbernic_button)) {
+        home_editor_close();
         return;
     }
     if (vt.open && (anbernic_key || anbernic_button)) {
@@ -2755,11 +2831,13 @@ void App::handle_input(const SDL_Event& e) {
         }
         return;
     }
-    const bool y_shortcut = signature_picker() || settings.page == Page::QuickMenu || settings.page == Page::Library ||
-                            settings.page == Page::ShaderPicker || settings.page == Page::SaveGallery ||
-                            settings.page == Page::Maintenance || settings.page == Page::ProfileGames ||
-                            settings.page == Page::Album || settings.page == Page::Photo ||
-                            settings.page == Page::Files || settings.page == Page::Store;
+    const bool gallery = picker_open && gallery_sheet();
+    const bool y_shortcut =
+        (world_visible() && world().lite && settings.page == Page::Settings) ||
+        gallery || signature_picker() || settings.page == Page::QuickMenu || settings.page == Page::Library ||
+        settings.page == Page::ShaderPicker || settings.page == Page::SaveGallery ||
+        settings.page == Page::Maintenance || settings.page == Page::ProfileGames || settings.page == Page::Album ||
+        settings.page == Page::Photo || settings.page == Page::Files || settings.page == Page::Store;
     if (e.type == SDL_KEYDOWN && !e.key.repeat) {
         if (!picker_open && horizontal_hold_page() &&
             (e.key.keysym.sym == SDLK_LEFT || e.key.keysym.sym == SDLK_RIGHT)) {
@@ -2835,7 +2913,7 @@ void App::handle_input(const SDL_Event& e) {
             }
             break;
         case SDLK_LEFTBRACKET:
-            if (settings.page == Page::ShaderPicker || settings.page == Page::Cheats || music_open ||
+            if (gallery || settings.page == Page::ShaderPicker || settings.page == Page::Cheats || music_open ||
                 settings.page == Page::Homebrew || settings.page == Page::Store || settings.page == Page::Passport ||
                 settings.page == Page::ProfileGames || settings.page == Page::Photo || settings.page == Page::Files ||
                 settings.page == Page::Rewind || (settings.page == Page::Library && !home_menu)) {
@@ -2843,7 +2921,7 @@ void App::handle_input(const SDL_Event& e) {
             }
             break;
         case SDLK_RIGHTBRACKET:
-            if (settings.page == Page::ShaderPicker || settings.page == Page::Cheats ||
+            if (gallery || settings.page == Page::ShaderPicker || settings.page == Page::Cheats ||
                 settings.page == Page::Homebrew || settings.page == Page::Store || settings.page == Page::Passport ||
                 settings.page == Page::ProfileGames || music_open || settings.page == Page::Photo ||
                 settings.page == Page::Files || settings.page == Page::Rewind ||
@@ -2867,8 +2945,8 @@ void App::handle_input(const SDL_Event& e) {
             break;
         }
     } else if (e.type == SDL_JOYBUTTONDOWN) {
-        // The sound toy's L and R step through its six sounds.
-        if (vt.open && !picker_open && (e.jbutton.button == 4 || e.jbutton.button == 5)) {
+        // The sound toy's L and R step through its six sounds, the Home editor's through its tray.
+        if ((vt.open || home_editing()) && !picker_open && (e.jbutton.button == 4 || e.jbutton.button == 5)) {
             action(e.jbutton.button == 4 ? 13 : 14);
             return;
         }
@@ -2891,9 +2969,10 @@ void App::handle_input(const SDL_Event& e) {
         }
 
         // The shoulders step shader families and the cheats tabs; elsewhere they stand in for Left/Right.
-        if ((settings.page == Page::ShaderPicker || settings.page == Page::Cheats || settings.page == Page::Homebrew ||
-             settings.page == Page::Store || settings.page == Page::Passport || settings.page == Page::ProfileGames ||
-             settings.page == Page::Photo || settings.page == Page::Files || settings.page == Page::Rewind ||
+        if ((gallery || settings.page == Page::ShaderPicker || settings.page == Page::Cheats ||
+             settings.page == Page::Homebrew || settings.page == Page::Store || settings.page == Page::Passport ||
+             settings.page == Page::ProfileGames || settings.page == Page::Photo || settings.page == Page::Files ||
+             settings.page == Page::Rewind ||
              (settings.page == Page::Keyboard && secret_field())) && // L: show the password
             (e.jbutton.button == 4 || e.jbutton.button == 5)) {
             action(e.jbutton.button == 4 ? 13 : 14);
@@ -2975,7 +3054,7 @@ void App::handle_input(const SDL_Event& e) {
         int x = e.motion.x, y = e.motion.y;
         bool in_bottom = mouse_position(e.motion.windowID, x, y);
         bool hover =
-            in_bottom && (picker_open ? (picker_scrollable() && picker_max_scroll() > 0 && x >= 572 && x < 604 &&
+            in_bottom && (picker_open ? (picker_scrollable() && picker_max_scroll() > 0 && picker_on_rail(x) &&
                                          y >= picker_top() + 64 && y < picker_top() + 64 + picker_height())
                                       : settings.page != Page::Library && list_max_scroll() > 0 && x >= 596 &&
                                             y >= list_top && y < list_top + list_height);
@@ -3025,6 +3104,9 @@ void App::handle_input(const SDL_Event& e) {
     } else if (e.type == SDL_MOUSEWHEEL && !probe) {
         if (picker_open) {
             if (picker_scrollable()) {
+                if (gallery_sheet()) {
+                    picker_motion.stop();
+                }
                 scroll_picker(picker_scroll - e.wheel.y * 40);
             } else if (e.wheel.y) {
                 picker_action(e.wheel.y > 0 ? 8 : 9);

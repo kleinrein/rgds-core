@@ -44,7 +44,8 @@ SDL_Rect App::board_box(int slot) const {
         if (slot == 0) {
             return {20, 80, 600, 101};
         }
-        return {28, 190 + (slot - 1) * 77, 584, 68};
+        const int pitch = std::min(77, 231 / std::max(1, board_count() - 1));
+        return {28, 190 + (slot - 1) * pitch, 584, pitch - 9};
     }
     using M = World::MenuView;
     if (paged_board() && slot / 6 != board_slot() / 6) {
@@ -113,6 +114,8 @@ std::pair<std::string, std::string> App::board_item(int slot) {
         return {"Variation", world().variation_id.empty() ? locale.text("Original") : world().variation_name};
     case 3:
         return {"Typeface", locale.text(p.pixel ? "Pixel" : "Rounded")};
+    case 14:
+        return {"Home tiles", locale.text(p.home_tiles.empty() ? "Default" : "Custom")};
     case 6:
         return {"Animations", locale.text(!p.animations        ? "Off"
                                           : !p.view_animations ? "Subtle"
@@ -219,7 +222,7 @@ void App::board_draw(SDL_Renderer* r, int y) {
                 for (int x = b.x + 18; x < b.x + b.w - 18; x += 12) {
                     blend_rect(r, x, b.y + b.h - 10, 7, 1, theme.at("muted"), 130);
                 }
-            } else if (focus) {
+            } else if (focus && !world().breeze) {
                 rect(r, b.x + 68, cy + 17, 26 + int(74 * pop), 3, "accent");
             }
             continue;
@@ -350,6 +353,9 @@ void App::world_controls(SDL_Renderer* r, SDL_Rect b, Color base, double press) 
         const auto response = world_response();
         const int strength = 6 + int(9 * response.energy);
         base = blend(base, theme.at(world().glass ? "on_accent" : "ink"), strength);
+    }
+    if (world().breeze) {
+        return breeze_surface(r, b, base, false, press > 0);
     }
     const bool aqua = world().glass;
     const int radius = std::min({aqua ? world().radius : 6, w / 2, h / 2});
@@ -688,6 +694,19 @@ void App::world_level(SDL_Renderer* r, int left, int cy, int width, int position
     const auto ink = available ? "accent" : "muted";
     using M = World::MenuView;
     const auto style = world().detail_view();
+    if (world().breeze) {
+        round_rect(r, left - 5, cy - 5, width + 10, 10, 5, "line");
+        round_rect(r, left - 4, cy - 4, x - left + 8, 8, 4, ink);
+        for (int i = 1; i < 10; ++i) {
+            const int tick = left + i * width / 10;
+            round_rect(r, tick - 1, cy - 2, 3, 4, 1, tick < x ? "on_accent" : "panel");
+        }
+        breeze_surface(r, {x - 12, cy - 13, 24, 26}, theme.at(held ? "focus" : "panel"), true, held);
+        for (int mark : {-3, 2}) {
+            rect(r, x + mark, cy - 6, 2, 12, ink);
+        }
+        return;
+    }
     if (style == M::Court) {
         for (int dy : {-3, 3}) {
             rect(r, left, cy + dy, width, 2, ink);
@@ -749,42 +768,91 @@ void App::world_level(SDL_Renderer* r, int left, int cy, int width, int position
     }
 }
 
-SDL_Rect App::gallery_card(int index, int top) const {
-    const int width = picker_scrollable() ? 254 : 274;
-    const int row = index / 2 * picker_stride() - picker_scroll - picker_shift();
-    return {40 + index % 2 * (width + 12), top + 64 + row + 5, width, 100};
+SDL_Rect App::gallery_tab_box(int tab) const {
+    const int count = std::min(5, int(gallery_tabs.size()));
+    const int slot = tab - gallery_tab_start();
+    return {52 + slot * 536 / count, 52, (slot + 1) * 536 / count - slot * 536 / count, 52};
 }
 
-void App::gallery_bottom(SDL_Renderer* r, int top) {
+SDL_Rect App::gallery_card(int index, int top) const {
+    const int cols = picker_columns(), pitch = 608 / cols;
+    return {12 + index % cols * pitch, top + 64 + index / cols * picker_stride() - gallery_offset() + 4, pitch - 8,
+            picker_stride() - 8};
+}
+
+void App::gallery_bottom(SDL_Renderer* r, int y, int top) {
+    const int origin = top - picker_top();
+    rect(r, 0, origin, 640, 424, "background");
+    const int title_width = std::min(310, label_width(picker_title, 26));
+    label(r, picker_title, 18, centred_label_y(picker_title, 26, origin + 28), 26, "ink", title_width);
+    const auto count = std::to_string(picker_options.size());
+    raw_label(r, count, 30 + title_width, centred_label_y(count, 18, origin + 29), 18, "muted", 90);
+    if (picker_options.size() > 1) {
+        key_hints(r, 620, origin + 28, {{"Y", "Shuffle"}}, 1, 18, 158, "accent");
+    }
+    const int tabs = int(gallery_tabs.size()), first = gallery_tab_start();
+    if (tabs > 1) {
+        key_badge(r, 10, origin + 76, "L");
+        key_badge(r, 630 - key_badge_width("R"), origin + 76, "R");
+    }
+    for (int i = first; i < std::min(tabs, first + 5); ++i) {
+        const auto b = gallery_tab_box(i);
+        const bool selected = i == gallery_tab;
+        const auto name = locale.text(gallery_tabs[i].name);
+        const int font = label_width(name, 18, false) > b.w - 12 ? 15 : 18;
+        const int width = std::min(b.w - 8, label_width(name, font, false));
+        const int cx = b.x + b.w / 2, cy = origin + 75;
+        if (selected) {
+            round_rect(r, cx - width / 2, origin + 95, width, 4, 2, "accent");
+        }
+        raw_label(r, name, cx - width / 2, centred_label_y(name, font, cy), font, selected ? "accent" : "muted", width);
+    }
+    const int start = top + 64;
+    if (start >= y + 424) {
+        return;
+    }
+    SDL_Rect clip{0, start, 640, y + 424 - start};
+    s.RenderSetClipRect(r, &clip);
+    if (picker_scrollable()) {
+        round_rect(r, 626, start + picker_thumb_offset(), 5, picker_thumb(), 2,
+                   picker_rail || scroll_hover ? "accent" : "line");
+    }
     for (int i = gallery_first(); i < gallery_end(); ++i) {
-        const auto& pack = resolved_world(size_t(i));
-        // Classic shows the colour mode the user keeps for it.
+        const int index = gallery_world(i);
+        const auto& pack = resolved_world(size_t(index));
         const bool classic_dark = preferences.classic_look ? preferences.classic_look->dark : preferences.dark;
-        const auto& palette = i ? pack.palette : (classic_dark ? dark_theme : light_theme);
-        const auto [x, y, w, h] = gallery_card(i, top);
-        const bool focus = i == picker_focus;
-        const int edge = focus ? 4 : 1;
-        round_rect(r, x, y, w, h, 16, focus ? "accent" : "line");
-        round_rect(r, x + edge, y + edge, w - edge * 2, h - edge * 2, 16 - edge, focus ? "focus" : "panel");
-        const SDL_Rect art{x + 10, y + 13, w - 158, 74};
+        const auto& palette = index ? pack.palette : (classic_dark ? dark_theme : light_theme);
+        const auto [x, row, w, h] = gallery_card(i, top);
+        if (i == picker_focus) {
+            round_rect(r, x, row, w, h, 15, "accent");
+            round_rect(r, x + 3, row + 3, w - 6, h - 6, 12, "background");
+        }
+        const SDL_Rect art{x + 5, row + 5, w - 10, h - 10};
         fill_round(r, art.x, art.y, art.w, art.h, 10, palette.at("background"));
-        if (i && preferences.background) {
-            media.draw_thumb(r, pack.scene, art, 10);
+        if (!index || !preferences.background || !media.draw_scene(r, pack.scene, art, 10)) {
+            const int cy = row + 48;
+            static constexpr SettingsIcon icons[] = {SettingsIcon::Heart, SettingsIcon::Music, SettingsIcon::Cartridge,
+                                                     SettingsIcon::Chat, SettingsIcon::Clock};
+            for (int j = 0; j < 5; ++j) {
+                const int left = x + w / 2 - 111 + j * 46;
+                round_rect(r, left, cy - 19, 38, 38, 9, "line");
+                fill_round(r, left + 1, cy - 18, 36, 36, 8, palette.at(j == 2 ? "accent" : "panel"));
+                draw_settings_icon(s, r, icons[j], left + 19, cy, 24, palette.at(j == 2 ? "on_accent" : "accent"));
+            }
         }
-        const int cx = art.x + art.w / 2, cy = y + 50;
-        alpha_round(r, cx - 24, cy - 24, 48, 48, pack.glass ? 24 : 10, palette.at("panel"), 230);
-        if (!preferences.rich_icons || !pack.icons.count("games") ||
-            !media.draw(r, pack.icons.at("games"), {cx - 21, cy - 21, 42, 42})) {
-            draw_settings_icon(s, r, SettingsIcon::Cartridge, cx, cy, 34, palette.at("accent"));
+        // Fade only the caption area, leaving the scene unobstructed.
+        for (int k = 0; k < 30; ++k) {
+            const int inset = k < 26 ? 0 : k == 29 ? 6 : k - 25;
+            blend_rect(r, art.x + inset, art.y + art.h - 60 + k * 2, art.w - 2 * inset, 2, {6, 12, 24},
+                       std::min(222, k * 11));
         }
-        raw_label(r, pack.name, x + w - 140, centred_label_y(pack.name, 19, y + 34), 19, "ink", 128);
-        static constexpr const char* keys[] = {"accent", "ink", "line", "slot"};
-        for (int k = 0; k < 4; ++k) {
-            fill_round(r, x + w - 140 + k * 24, y + 58, 21, 18, 5, palette.at(keys[k]));
-        }
-        if (i == picker_selected) {
-            round_rect(r, x + w - 39, y + 54, 26, 26, 13, "accent");
-            check_mark(r, x + w - 26, y + 67, theme.at("on_accent"));
+        const int font = label_width(pack.name, 21, false) > w - 38 ? 17 : 21;
+        raw_label_colour(r, pack.name, x + 19, centred_label_y(pack.name, font, row + h - 26), font, {255, 255, 255},
+                         w - 38);
+        if (index == picker_selected) {
+            round_rect(r, x + w - 45, row + 13, 32, 32, 16, "panel");
+            round_rect(r, x + w - 43, row + 15, 28, 28, 14, "accent");
+            check_mark(r, x + w - 29, row + 29, theme.at("on_accent"));
         }
     }
 }

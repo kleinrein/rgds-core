@@ -164,7 +164,7 @@ void App::finish_launch(bool reopen) {
         last_activity = s.GetTicks();
         library_view(preferences.view);
         if (home_menu) {
-            carousel.reset(home_selected); // back to Home, which the game was started from
+            carousel.reset(home_position()); // back to Home, which the game was started from
         }
         try {
             if (fs::exists(o.system_preferences)) {

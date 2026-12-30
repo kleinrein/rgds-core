@@ -217,8 +217,8 @@ def move_sources(app, engines=None):
     (app / 'SOURCES.md').write_text(
         '# Corresponding source\n\n'
         'The complete source of the GPL, LGPL and MPL programs in this release (DSCore, RG DS Play with mGBA and its\n'
-        'libretro front end, the PanVK Vulkan driver from Mesa, Samba, ARMSX2' + (', Eden' if any('eden' in n for n in moved) else '') +
-        '), with the build recipes and patches, is\n'
+        'libretro front end, the PanVK Vulkan driver from Mesa, Samba, ARMSX2' +
+        (', Eden' if any('eden' in n for n in moved) else '') + '), with the build recipes and patches, is\n'
         f'published with it as `RG-DS-OS-{version}-sources.tar` on https://github.com/{repo}/releases/tag/v{version}\n'
         '(the same place as the image and the update). It holds these archives, at these paths:\n\n' +
         ''.join(f'- `{name}` sha256 `{digest}`\n' for name, digest in moved.items()) +
@@ -386,6 +386,13 @@ def native(args):
         # Its install step removed neverhood.dat from the upstream data archive.
         if scummvm_needs_rebuild(out):
             run('make', '-C', out, 'libretro-scummvm-dirclean', env=env)
+        recipe = mesa_recipe()
+        if mesa_needs_rebuild(out, recipe):
+            # Nor does it rebuild a built Mesa for a new patch or profile. The record goes in the package's build
+            # folder once Mesa itself is built, so a later failure does not cost another Mesa build.
+            run('make', '-C', out, 'mesa3d-panfrost-dirclean', env=env)
+            run('make', '-C', out, f'-j{args.jobs}', 'mesa3d-panfrost', env=env)
+            mesa_record(out).write_text(recipe + '\n')
         if kernel_config_drift(out):
             # a changed kernel fragment (board/rgds/linux-*.fragment): Buildroot only merges them when the kernel
             # is configured, so an existing kernel build would keep the old settings without this
@@ -441,6 +448,30 @@ def native(args):
         shutil.copy2(out / 'images' / name, target / name)
     (target / 'build-id').write_text(build + '\n')  # what own_os_push.py and own_os_release.py call this build
     if not args.slot_only: run('sha256sum', *(target / image.name for image in images))
+
+
+MESA = ROOT / 'os/buildroot/package/mesa3d-panfrost'
+
+
+def mesa_recipe(package=MESA):
+    """A digest of everything Mesa's package is built from: the recipe, its patches and the compiler profile."""
+    digest = hashlib.sha256()
+    files = [*package.glob('*.mk'), *package.glob('*.hash'), *package.glob('*.patch'), *package.glob('pgo/*.tar.gz')]
+    for path in sorted(files):
+        content = path.read_bytes()
+        digest.update(f'{path.relative_to(package)} {len(content)}\n'.encode() + content)
+    return digest.hexdigest()
+
+
+def mesa_record(out):
+    """Where native() notes the recipe the built Mesa came from; mesa3d-panfrost-dirclean removes it too."""
+    version = re.search(r'^MESA3D_PANFROST_VERSION = (\S+)', (MESA / 'mesa3d-panfrost.mk').read_text(), re.M).group(1)
+    return out / f'build/mesa3d-panfrost-{version}/.rgds-recipe'
+
+
+def mesa_needs_rebuild(out, recipe):
+    record = mesa_record(out)
+    return not record.is_file() or record.read_text().strip() != recipe
 
 
 def kernel_sources_changed(out):

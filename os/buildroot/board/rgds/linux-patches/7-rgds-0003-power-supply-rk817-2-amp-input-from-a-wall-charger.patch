@@ -1,0 +1,168 @@
+power: supply: rk817: take 2 A from a wall charger where the board allows it
+
+RG DS OS: the driver limits the USB input to 1.5 A on every charger, 7.5 W that also has to run the handheld. The
+RK817 has a 2 A step. A board opts in by naming the USB PHY that tells a wall charger from a computer
+(rgds,wall-charger-detect in the charger node); a computer, an unknown source and every other board stay at 1.5 A. The
+4.5 V input voltage limit is unchanged. rk817_charger.fast_input=0 (or 0 in /sys/module/rk817_charger/parameters)
+goes back to 1.5 A within 8 s, to compare on one boot. charger/input_current_limit shows what the PMIC holds.
+
+--- a/drivers/power/supply/rk817_charger.c
++++ b/drivers/power/supply/rk817_charger.c
+@@ -10,9 +10,11 @@
+ 
+ #include <linux/unaligned.h>
+ #include <linux/devm-helpers.h>
++#include <linux/extcon.h>
+ #include <linux/math64.h>
+ #include <linux/mfd/rk808.h>
+ #include <linux/irq.h>
++#include <linux/moduleparam.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/power_supply.h>
+@@ -46,6 +48,22 @@
+ 	CHG_0_5A,
+ };
+ 
++/*
++ * USB input current limits (RK817_USB_ILIM_SEL): 450, 80, 850, 1500, 1750,
++ * 2000, 2500 and 3000 mA, as in the BSP driver. Only these two are used.
++ */
++#define RK817_USB_ILIM_1500MA	0x03
++#define RK817_USB_ILIM_2000MA	0x05
++
++static const int rk817_usb_ilim_ua[] = {
++	450000, 80000, 850000, 1500000, 1750000, 2000000, 2500000, 3000000,
++};
++
++static bool fast_input = true;
++module_param(fast_input, bool, 0644);
++MODULE_PARM_DESC(fast_input,
++		 "Take 2 A instead of 1.5 A from a wall charger, on boards that allow it");
++
+ struct rk817_charger {
+ 	struct device *dev;
+ 	struct rk808 *rk808;
+@@ -53,6 +71,10 @@
+ 	struct power_supply *bat_ps;
+ 	struct power_supply *chg_ps;
+ 	bool plugged_in;
++
++	/* The USB PHY that tells a wall charger from a computer, if any. */
++	struct device_node *usb_detect;
++	u8 input_limit;
+ 	bool battery_present;
+ 
+ 	/*
+@@ -605,6 +627,7 @@
+ 			      union power_supply_propval *val)
+ {
+ 	struct rk817_charger *charger = power_supply_get_drvdata(ps);
++	unsigned int reg;
+ 
+ 	switch (prop) {
+ 	case POWER_SUPPLY_PROP_ONLINE:
+@@ -621,6 +644,12 @@
+ 	case POWER_SUPPLY_PROP_VOLTAGE_AVG:
+ 		val->intval = charger->charger_input_volt_avg_uv;
+ 		break;
++	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
++		/* Read back from the PMIC, which resets it on its own. */
++		if (regmap_read(charger->rk808->regmap, RK817_PMIC_CHRG_IN, &reg))
++			return -EIO;
++		val->intval = rk817_usb_ilim_ua[reg & RK817_USB_ILIM_SEL];
++		break;
+ 	/*
+ 	 * While it's possible that other implementations could use different
+ 	 * USB types, the current implementation for this PMIC (the Odroid Go
+@@ -681,7 +710,8 @@
+ 	 * input limit.
+ 	 */
+ 	regmap_write_bits(rk808->regmap, RK817_PMIC_CHRG_IN,
+-			  RK817_USB_ILIM_SEL, 0x03);
++			  RK817_USB_ILIM_SEL, RK817_USB_ILIM_1500MA);
++	charger->input_limit = RK817_USB_ILIM_1500MA;
+ 	regmap_write_bits(rk808->regmap, RK817_PMIC_CHRG_IN, RK817_USB_ILIM_EN,
+ 			  (0x01 << 3));
+ 
+@@ -735,6 +765,7 @@
+ 	POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN,
+ 	POWER_SUPPLY_PROP_VOLTAGE_MIN_DESIGN,
+ 	POWER_SUPPLY_PROP_VOLTAGE_AVG,
++	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
+ };
+ 
+ static int rk817_bat_prop_writeable(struct power_supply *psy,
+@@ -1205,7 +1236,8 @@
+ 	 * input limit.
+ 	 */
+ 	regmap_write_bits(rk808->regmap, RK817_PMIC_CHRG_IN,
+-			  RK817_USB_ILIM_SEL, 0x03);
++			  RK817_USB_ILIM_SEL, RK817_USB_ILIM_1500MA);
++	charger->input_limit = RK817_USB_ILIM_1500MA;
+ 	regmap_write_bits(rk808->regmap, RK817_PMIC_CHRG_IN, RK817_USB_ILIM_EN,
+ 			  (0x01 << 3));
+ 
+@@ -1219,6 +1251,39 @@
+ 				  RK817_PMIC_CHRG_TERM, RK817_SYS_CAN_SD);
+ 
+ 	return 0;
++}
++
++/*
++ * Take 2 A from a wall charger and 1.5 A from anything else. The USB PHY
++ * finds out which it is, about a second after the plug-in interrupt, so this
++ * runs from the monitor. The PHY is looked up each time: it may probe later
++ * than this driver. The 4.5 V input voltage limit stays on, so a charger or
++ * cable that cannot carry 2 A is loaded less.
++ */
++static void rk817_update_input_limit(struct rk817_charger *charger)
++{
++	u8 limit = RK817_USB_ILIM_1500MA;
++	struct extcon_dev *edev;
++
++	if (!charger->usb_detect)
++		return;
++
++	if (READ_ONCE(fast_input) && charger->plugged_in) {
++		edev = extcon_find_edev_by_node(charger->usb_detect);
++		if (!IS_ERR(edev) &&
++		    extcon_get_state(edev, EXTCON_CHG_USB_DCP) > 0)
++			limit = RK817_USB_ILIM_2000MA;
++	}
++
++	/* Written every time: the PMIC resets the register on its own. */
++	if (regmap_write_bits(charger->rk808->regmap, RK817_PMIC_CHRG_IN,
++			      RK817_USB_ILIM_SEL, limit))
++		return;
++
++	if (limit != charger->input_limit)
++		dev_info(charger->dev, "USB input limit %s\n",
++			 limit == RK817_USB_ILIM_2000MA ? "2 A" : "1.5 A");
++	charger->input_limit = limit;
+ }
+ 
+ static void rk817_charging_monitor(struct work_struct *work)
+@@ -1228,6 +1293,7 @@
+ 	charger = container_of(work, struct rk817_charger, work.work);
+ 
+ 	rk817_read_props(charger);
++	rk817_update_input_limit(charger);
+ 	rk817_bat_ocv_recalibrate(charger);
+ 
+ 	/* Run every 8 seconds like the BSP driver did. */
+@@ -1277,6 +1343,14 @@
+ 	charger->dev = &pdev->dev;
+ 	platform_set_drvdata(pdev, charger);
+ 
++	charger->usb_detect = of_parse_phandle(node, "rgds,wall-charger-detect", 0);
++	if (charger->usb_detect) {
++		ret = devm_add_action_or_reset(dev, rk817_cleanup_node,
++					       charger->usb_detect);
++		if (ret)
++			return ret;
++	}
++
+ 	rk817_bat_calib_vol(charger);
+ 
+ 	pscfg.drv_data = charger;

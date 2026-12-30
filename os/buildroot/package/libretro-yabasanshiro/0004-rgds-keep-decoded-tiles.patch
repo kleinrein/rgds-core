@@ -1,0 +1,1118 @@
+VDP2 tiles and VDP1 textures stay decoded from frame to frame, rotating planes by rows
+
+Every tile and every sprite on the screen was decoded and sent to the GPU again each frame.
+
+- Decoded tiles and sprites stay in the first rows of the texture, found by what they were decoded from: their bytes in
+  VRAM, their colour table and the settings that count. Only rows with new ones are sent. A screen that scrolls, or a
+  scene in 3D that turns, sends next to nothing but its corners.
+- Tiles that are all see-through aren't drawn. If a layer has only those, the sprites aren't drawn in two halves around
+  it either; those at the priority between them were in both, and blended twice.
+- The cache of a frame is one table that isn't cleared each frame, and tiles of a layer go to its program without looking
+  for that each time.
+- A rotating plane is drawn a row at a time, with what is the same for all of it decided once. The thread that waits for
+  it draws rows as well; it spun. Planes by the rotation window and RBG1 are as they were.
+- specialprimode and specialcolormode of a tile were never set, but read.
+
+Checked with random settings of the VDP1 and VDP2: bench/saturn/make_rom.py OUT.bin SEED SCENE, BENCH_PICTURES and
+quads_compare.py.
+
+diff --git a/yabause/src/vidogl.c b/yabause/src/vidogl.c
+index f4e0819..e062a94 100644
+--- a/yabause/src/vidogl.c
++++ b/yabause/src/vidogl.c
+@@ -43,6 +43,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
+ */
+ #if defined(HAVE_LIBGL) || defined(__ANDROID__) || defined(IOS) || defined(NX)
+ 
++#include <limits.h>
+ #include <math.h>
+ #define EPSILON (1e-10 )
+ 
+@@ -210,11 +211,17 @@ RBGDrawInfo * curret_rbg = NULL;
+ int Vdp2DrawRotationThread_running = 0;
+ static void Vdp2DrawRotation_in(RBGDrawInfo * rbg);
+ static void Vdp2DrawRotationSync();
++static int RotationHelp(void);
+ static void Vdp2DrawRBG0(void);
+ 
+ u32 Vdp2ColorRamGetColor(u32 colorindex, int alpha);
+ static void Vdp2PatternAddrPos(vdp2draw_struct *info, int planex, int x, int planey, int y);
+-static void Vdp2DrawPatternPos(vdp2draw_struct *info, YglTexture *texture, int x, int y, int cx, int cy, int lines);
++/* RG DS: a layer's tiles share all but place, picture, flip and priority */
++typedef struct {
++  vdp2draw_struct tile;
++  YglTileRun run;
++} Vdp2Tiles;
++static void Vdp2DrawPatternPos(vdp2draw_struct *info, YglTexture *texture, Vdp2Tiles *tiles, int x, int y, int lines);
+ static INLINE void ReadVdp2ColorOffset(Vdp2 * regs, vdp2draw_struct *info, int mask);
+ static INLINE u16 Vdp2ColorRamGetColorRaw(u32 colorindex);
+ static void FASTCALL Vdp2DrawRotation(RBGDrawInfo * rbg);
+@@ -2547,15 +2554,43 @@ static void FASTCALL Vdp2DrawBitmapCoordinateInc(vdp2draw_struct *info, YglTextu
+   }
+ }
+ 
+-static void Vdp2DrawPatternPos(vdp2draw_struct *info, YglTexture *texture, int x, int y, int cx, int cy, int lines )
++/* RG DS: what a decoded tile depends on (see Vdp2DrawCell and the pixels it gets), 0 if it can't be told, or
++ * YGL_TILE_BLANK if all of it is see-through */
++#define YGL_TILE_BLANK 2
++#define YGL_BLANK_X 0xFFFF /* where a blank tile is in the cache */
++static u64 Vdp2TileKey(const vdp2draw_struct *info)
+ {
+-  u64 cacheaddr = (((u64)(info->priority&0xF))<<35) | ((u32)(info->alpha >> 3) << 27) |
+-    (info->paladdr << 20) | info->charaddr | info->transparencyenable |
+-    ((info->patternpixelwh >> 4) << 1) | (((u64)(info->coloroffset >> 8) & 0x07) << 32);
++  static const u8 cellbytes[5] = { 32, 64, 128, 128, 256 };
++  const u64 mul = 0x9E3779B97F4A7C15ULL;
++  const u32 bytes = info->colornumber < 5 ? cellbytes[info->colornumber] * info->patternwh * info->patternwh : 0;
++  const u8 * from = Vdp2Ram + info->charaddr;
++  u64 key, more, word, any = 0;
++  u32 i;
++
++  if (bytes == 0 || info->specialcolormode == 3 /* asks colour RAM */ || info->charaddr + bytes > 0x80000) return 0;
++
++  key = (u64)(u32)info->coloroffset | (u64)info->paladdr << 32 | (u64)(info->colornumber & 7) << 48 |
++    (u64)(info->patternwh & 3) << 51 | (u64)(info->transparencyenable != 0) << 53 | (u64)(info->specialprimode & 3) << 54 |
++    (u64)(info->specialcolormode & 3) << 56 | (u64)(info->specialfunction & 1) << 58 | (u64)(info->specialcolorfunction & 1) << 59 |
++    (u64)(info->char_bank[(info->charaddr >> 17) & 3] != 0) << 60 |
++    (u64)(info->char_bank[((info->charaddr + bytes - 1) >> 17) & 3] != 0) << 61 | (u64)((fixVdp2Regs->CCCTL >> 8) & 1) << 62;
++  more = (u64)(info->alpha & 0xFFFF) | (u64)(info->priority & 0xFF) << 16 | (u64)(u32)info->specialcode << 32;
++  key = (key ^ key >> 32) * mul;
++  key = (key ^ key >> 29 ^ more) * mul;
++  for (i = 0; i < bytes; i += 8) {
++    memcpy(&word, from + i, 8);
++    any |= word;
++    key = (key ^ key >> 32 ^ word) * mul;
++  }
++  if (any == 0 && info->transparencyenable) return YGL_TILE_BLANK;
++  key ^= key >> 29;
++  return key * mul | 1;
++}
+ 
+-  YglCache c;
+-  vdp2draw_struct tile;
+-  int winmode = 0;
++static void Vdp2TilesStart(const vdp2draw_struct *info, Vdp2Tiles *tiles)
++{
++#define tile (tiles->tile)
++  tiles->run.program = NULL;
+   tile.dst = 0;
+   tile.uclipmode = 0;
+   tile.colornumber = info->colornumber;
+@@ -2570,8 +2605,24 @@ static void Vdp2DrawPatternPos(vdp2draw_struct *info, YglTexture *texture, int x
+   tile.LogicWin = info->LogicWin;
+   tile.lineTexture = info->lineTexture;
+   tile.id = info->id;
+-
++  tile.specialprimode = info->specialprimode; /* these two were read, but never set */
++  tile.specialcolormode = info->specialcolormode;
++  tile.cor = info->cor;
++  tile.cog = info->cog;
++  tile.cob = info->cob;
++  tile.coordincx = info->coordincx;
++  tile.coordincy = info->coordincy;
+   tile.cellw = tile.cellh = info->patternpixelwh;
++}
++
++static void Vdp2DrawPatternPos(vdp2draw_struct *info, YglTexture *texture, Vdp2Tiles *tiles, int x, int y, int lines)
++{
++  u64 cacheaddr = (((u64)(info->priority&0xF))<<35) | ((u32)(info->alpha >> 3) << 27) |
++    (info->paladdr << 20) | info->charaddr | info->transparencyenable |
++    ((info->patternpixelwh >> 4) << 1) | (((u64)(info->coloroffset >> 8) & 0x07) << 32);
++
++  YglCache c;
++  int winmode = 0;
+   tile.flipfunction = info->flipfunction;
+ 
+   if (info->specialprimode == 1)
+@@ -2596,28 +2647,45 @@ static void Vdp2DrawPatternPos(vdp2draw_struct *info, YglTexture *texture, int x
+ 
+   if ((info->bEnWin0 != 0 || info->bEnWin1 != 0) && info->coordincx == 1.0f && info->coordincy == 1.0f)
+   {                                                 // coordinate inc is not supported yet.
+-    winmode = Vdp2CheckWindowRange(info, x - cx, y - cy, tile.cellw, info->lineinc);
++    winmode = Vdp2CheckWindowRange(info, x, y, tile.cellw, info->lineinc);
+     if (winmode == 0) // all outside, no need to draw 
+     {
+       return;
+     }
+   }
+ 
+-  tile.cor = info->cor;
+-  tile.cog = info->cog;
+-  tile.cob = info->cob;
+-
+-
+   if (1 == YglIsCached(_Ygl->texture_manager, cacheaddr, &c))
+   {
+-    //printf("x=%d,y=%d %lx cached\n",x,y,cacheaddr);
+-    YglCachedQuadOffset(&tile, &c, cx, cy, info->coordincx, info->coordincy);
++    if (c.x == YGL_BLANK_X) return;
++    if (YglTile(&tiles->run, &tile, &c)) return;
++    YglCachedQuadOffset(&tile, &c, 0, 0, info->coordincx, info->coordincy);
++    YglTileRunFrom(&tiles->run, tile.priority);
+     return;
+   }
+ 
+   //printf("x=%d,y=%d %lx not cached\n",x,y,cacheaddr);
+-  YglQuadOffset(&tile, texture, &c, cx, cy, info->coordincx, info->coordincy);
+-  YglCacheAdd(_Ygl->texture_manager, cacheaddr, &c);
++  const u64 key = Vdp2TileKey(info);
++  if (key == YGL_TILE_BLANK && tile.mosaicxmask == 1 && tile.mosaicymask == 1) { /* every shader leaves it out */
++    c.x = YGL_BLANK_X;
++    c.y = 0;
++    YglCacheAdd(_Ygl->texture_manager, cacheaddr, &c);
++    return;
++  }
++  const int kept = key != 0 ? YglKeptTile(_Ygl->texture_manager, key, tile.cellw, texture, &c) : -1;
++  if (kept >= 0) {
++    YglCacheAdd(_Ygl->texture_manager, cacheaddr, &c);
++    if (!YglTile(&tiles->run, &tile, &c)) {
++      YglCachedQuadOffset(&tile, &c, 0, 0, info->coordincx, info->coordincy);
++      YglTileRunFrom(&tiles->run, tile.priority);
++    }
++    if (kept == 1) return;
++  }
++  else {
++    YglQuadOffset(&tile, texture, &c, 0, 0, info->coordincx, info->coordincy);
++    YglTileRunFrom(&tiles->run, tile.priority);
++    YglCacheAdd(_Ygl->texture_manager, cacheaddr, &c);
++  }
++#undef tile
+ 
+   switch (info->patternwh)
+   {
+@@ -3343,6 +3411,8 @@ static void Vdp2DrawMapTest(vdp2draw_struct *info, YglTexture *texture) {
+   int dot_on_pagex;
+   int h, v;
+   int cell_count = 0;
++  int plane = -1;
++  Vdp2Tiles tiles;
+ 
+   const int planeh_shift = 9 + (info->planeh - 1);
+   const int planew_shift = 9 + (info->planew - 1);
+@@ -3355,6 +3425,7 @@ static void Vdp2DrawMapTest(vdp2draw_struct *info, YglTexture *texture) {
+   info->draww = (int)((float)vdp2width / info->coordincx);
+   info->drawh = (int)((float)vdp2height / info->coordincy);
+   info->lineinc = info->patternpixelwh;
++  Vdp2TilesStart(info, &tiles);
+ 
+   //info->coordincx = 1.0f;
+ 
+@@ -3424,9 +3495,12 @@ static void Vdp2DrawMapTest(vdp2draw_struct *info, YglTexture *texture) {
+       charx = dot_on_pagex & page_mask;
+       if (pagex < 0) pagex = info->pagewh - 1 + pagex;
+ 
+-      info->PlaneAddr(info, info->mapwh * mapy + mapx, fixVdp2Regs);
++      if (info->mapwh * mapy + mapx != plane) {
++        plane = info->mapwh * mapy + mapx;
++        info->PlaneAddr(info, plane, fixVdp2Regs);
++      }
+       Vdp2PatternAddrPos(info, planex, pagex, planey, pagey);
+-      Vdp2DrawPatternPos(info, texture, h - charx, v - chary, 0, 0, info->lineinc);
++      Vdp2DrawPatternPos(info, texture, &tiles, h - charx, v - chary, info->lineinc);
+ 
+     }
+ 
+@@ -3776,7 +3850,7 @@ void Vdp2RgbTextureSync() {
+ 
+       // Render Reqested But not finied
+       YGL_THREAD_DEBUG("Vdp2RgbTextureSync in %d\n", curret_rbg->vdp2_sync_flg);
+-      while (curret_rbg->vdp2_sync_flg == RBG_REQ_RENDER) YabThreadYield();
++      while (curret_rbg->vdp2_sync_flg == RBG_REQ_RENDER) if (!RotationHelp()) YabThreadYield();
+       YabThreadLock(g_rotate_mtx);
+       curret_rbg->vdp2_sync_flg = RBG_TEXTURE_SYNCED;
+       YGL_THREAD_DEBUG("Vdp2RgbTextureSync out %d\n", curret_rbg->vdp2_sync_flg);
+@@ -3861,6 +3935,238 @@ static INLINE int vdp2rGetKValue(vdp2rotationparameter_struct * parameter, float
+   return 1;
+ }
+ 
++/* RG DS: a rotating plane a row at a time. What each dot decided anew is decided for the row
++ * or for the cell, and the thread that waits for the picture takes rows as well instead of spinning. */
++#define ROTATION_MOST 2048
++#define ROTATION_ROWS 8 /* taken at once */
++
++static struct {
++  RBGDrawInfo *rbg;
++  const vdp2rotationparameter_struct *parameter, *other; /* other: for the dots where the first has no coefficient */
++  u32 *to;
++  int rows, cols, stride;
++  int next, done; /* rows given out, rows finished */
++} rotation;
++static float rotation_x[ROTATION_MOST], rotation_y[ROTATION_MOST];
++
++static INLINE __attribute__((always_inline)) void RotationCells(const RBGDrawInfo *rbg, vdp2draw_struct *info,
++  const vdp2rotationparameter_struct *p, const int *hs, const int *vs, const u8 *shown, const int which, u32 *to, const int cols,
++  const int colornumber, const int patternwh, const int simple)
++{
++  const int over = p->screenover, shift = rbg->patternshift, cell = patternwh == 1 ? 7 : 15;
++  const u32 keep = info->transparencyenable ? 0 : 1;
++  int oldcellx = -1, oldcelly = -1, flipx = 0, flipy = 0, k;
++  u32 colours = 0, high = 0;
++
++  for (k = 0; k < cols; k++) {
++    int h = hs[k], v = vs[k];
++    if (shown && shown[k] != which) continue; /* is 0 already, or the other's */
++    if (over == OVERMODE_REPEAT) {
++      h &= p->MaxH - 1;
++      v &= p->MaxV - 1;
++    }
++    else if (over == OVERMODE_TRANSE) {
++      if (h < 0 || h >= p->MaxH || v < 0 || v >= p->MaxV) { to[k] = 0; continue; }
++    }
++    else if (over == OVERMODE_512) {
++      if (h < 0 || h > 512 || v < 0 || v > 512) { to[k] = 0; continue; }
++    }
++    if ((h >> shift) != oldcellx || (v >> shift) != oldcelly) {
++      int x = h, y = v;
++      oldcellx = x >> shift;
++      oldcelly = y >> shift;
++      if (over == OVERMODE_SELPATNAME && (h < 0 || h >= p->MaxH || v < 0 || v >= p->MaxV)) {
++        Vdp2PatternAddrUsingPatternname(info, p->over_pattern_name);
++      }
++      else {
++        const int planenum = (x >> p->ShiftPaneX) + ((y >> p->ShiftPaneY) << 2);
++        x &= p->MskH;
++        y &= p->MskV;
++        info->addr = p->PlaneAddrv[planenum];
++        info->addr += (((y >> 9) * rbg->pagesize * info->planew) +
++          ((x >> 9) * rbg->pagesize) +
++          (((y & 511) >> shift) * info->pagewh) +
++          ((x & 511) >> shift)) << info->patterndatasize;
++        Vdp2PatternAddr(info);
++      }
++      flipx = info->flipfunction & 1 ? cell : 0;
++      flipy = info->flipfunction & 2 ? cell : 0;
++      if (simple) {
++        colours = info->paladdr << 4;
++        high = (info->specialcolormode == 1 && info->specialcolorfunction == 0 ? 0xFFu : (u32)info->alpha) << 24;
++      }
++    }
++    {
++      const int x = (h & cell) ^ flipx, y = (v & cell) ^ flipy;
++      const int line = patternwh == 1 ? y : (y & 7) + (y & 8) * 2 + (x & 8);
++      if (simple) {
++        const u32 at = line * 8 + (x & 7);
++        u32 dot = T1ReadByte(Vdp2Ram, (info->charaddr + (colornumber == 0 ? at >> 1 : at)) & 0x7FFFF);
++        if (colornumber == 0) dot = (dot >> (x & 1 ? 0 : 4)) & 0xF;
++        to[k] = dot | keep ? (u32)(info->coloroffset + (colours | dot)) | high : 0;
++      }
++      else to[k] = Vdp2RotationFetchPixel(info, x & 7, line, 8);
++    }
++  }
++}
++
++static void RotationBitmap(vdp2draw_struct *info, const vdp2rotationparameter_struct *p, const int *hs, const int *vs,
++  const u8 *shown, const int which, u32 *to, const int cols)
++{
++  const int over = p->screenover, cellw = info->cellw, cellh = info->cellh;
++  int k;
++
++  info->charaddr = p->charaddr;
++  for (k = 0; k < cols; k++) {
++    int h = hs[k], v = vs[k];
++    if (shown && shown[k] != which) continue;
++    to[k] = 0;
++    if (over == OVERMODE_REPEAT || over == OVERMODE_SELPATNAME) {
++      h &= cellw - 1;
++      v &= cellh - 1;
++    }
++    else if (over == OVERMODE_TRANSE) {
++      if (h < 0 || h >= cellw || v < 0 || v >= cellh) continue;
++    }
++    else if (h < 0 || h > 512 || v < 0 || v > 512) continue;
++    to[k] = Vdp2RotationFetchPixel(info, h, v, cellw);
++  }
++}
++
++/* where each dot of a row is on the plane. A coefficient for each dot: which of them have one is in show */
++static INLINE void RotationPlaces(vdp2rotationparameter_struct *p, const float j, int *hs, int *vs, u32 *lineaddr, u8 *show, const int cols)
++{
++  int k;
++
++  p->Xsp = p->A * ((p->Xst + p->deltaXst * j) - p->Px) + p->B * ((p->Yst + p->deltaYst * j) - p->Py) + p->C * (p->Zst - p->Pz);
++  p->Ysp = p->D * ((p->Xst + p->deltaXst * j) - p->Px) + p->E * ((p->Yst + p->deltaYst * j) - p->Py) + p->F * (p->Zst - p->Pz);
++  p->KtablV = p->deltaKAst * j;
++
++  if (p->coefenab && p->deltaKAx != 0) {
++    for (k = 0; k < cols; k++) {
++      const float i = rotation_x[k];
++      show[k] = vdp2rGetKValue(p, i);
++      lineaddr[k] = p->lineaddr;
++      hs[k] = (p->kx * (p->Xsp + p->dx * i) + p->Xp);
++      vs[k] = (p->ky * (p->Ysp + p->dy * i) + p->Yp);
++    }
++  }
++  else {
++    const int all = !p->coefenab || vdp2rGetKValue(p, 0) != 0;
++    const float kx = p->kx, ky = p->ky, Xsp = p->Xsp, Ysp = p->Ysp, dx = p->dx, dy = p->dy, Xp = p->Xp, Yp = p->Yp;
++    memset(show, all, cols);
++    if (!all) return;
++    for (k = 0; k < cols; k++) {
++      hs[k] = (kx * (Xsp + dx * rotation_x[k]) + Xp);
++      vs[k] = (ky * (Ysp + dy * rotation_x[k]) + Yp);
++    }
++    for (k = 0; k < cols; k++) lineaddr[k] = p->lineaddr;
++  }
++}
++
++static void RotationPart(const RBGDrawInfo *rbg, vdp2draw_struct *info, const vdp2rotationparameter_struct *p, const int *hs,
++  const int *vs, const u8 *shown, const int which, u32 *to, const int cols)
++{
++  const int simple = info->colornumber < 2 && info->specialprimode != 2 && info->specialcolormode < 2;
++
++  if (info->isbitmap) RotationBitmap(info, p, hs, vs, shown, which, to, cols);
++  else if (!simple) RotationCells(rbg, info, p, hs, vs, shown, which, to, cols, info->colornumber, info->patternwh, 0);
++  else if (info->colornumber == 0 && info->patternwh == 1) RotationCells(rbg, info, p, hs, vs, shown, which, to, cols, 0, 1, 1);
++  else if (info->colornumber == 0) RotationCells(rbg, info, p, hs, vs, shown, which, to, cols, 0, 2, 1);
++  else if (info->patternwh == 1) RotationCells(rbg, info, p, hs, vs, shown, which, to, cols, 1, 1, 1);
++  else RotationCells(rbg, info, p, hs, vs, shown, which, to, cols, 1, 2, 1);
++}
++
++/* some rows, if there are any left */
++static int RotationHelp(void)
++{
++  int first = __atomic_load_n(&rotation.next, __ATOMIC_ACQUIRE), row;
++
++  do {
++    if (first >= rotation.rows) return 0;
++  } while (!__atomic_compare_exchange_n(&rotation.next, &first, first + ROTATION_ROWS, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
++
++  const RBGDrawInfo *rbg = rotation.rbg;
++  vdp2draw_struct info = rbg->info;
++  vdp2rotationparameter_struct a = *rotation.parameter, b;
++  const int two = rotation.other != NULL;
++  const int cols = rotation.cols, last = first + ROTATION_ROWS < rotation.rows ? first + ROTATION_ROWS : rotation.rows;
++  const int lines = info.LineColorBase != 0 && VDP2_CC_NONE != (info.blendmode & 0x03);
++  int hs[ROTATION_MOST], vs[ROTATION_MOST], bhs[ROTATION_MOST], bvs[ROTATION_MOST], k;
++  u32 lineaddr[ROTATION_MOST], blineaddr[ROTATION_MOST];
++  u8 show[ROTATION_MOST], bshow[ROTATION_MOST];
++
++  if (two) b = *rotation.other;
++  for (row = first; row < last; row++) {
++    u32 *to = rotation.to + (size_t)row * rotation.stride;
++    int count = 0;
++
++    RotationPlaces(&a, rotation_y[row], hs, vs, lineaddr, show, cols);
++    for (k = 0; k < cols; k++) count += show[k];
++    if (count == cols) RotationPart(rbg, &info, &a, hs, vs, NULL, 1, to, cols);
++    else {
++      memset(to, 0, cols * 4);
++      if (count != 0) RotationPart(rbg, &info, &a, hs, vs, show, 1, to, cols);
++      if (two) {
++        RotationPlaces(&b, rotation_y[row], bhs, bvs, blineaddr, bshow, cols);
++        for (k = 0; k < cols; k++) {
++          if (show[k]) continue;
++          show[k] = bshow[k] * 2;
++          if (b.coefenab) lineaddr[k] = blineaddr[k]; /* else the first's */
++        }
++        RotationPart(rbg, &info, &b, bhs, bvs, show, 2, to, cols);
++      }
++    }
++
++    if (lines) {
++      for (k = 0; k < cols; k++) {
++        const vdp2rotationparameter_struct *p = show[k] == 2 ? &b : &a;
++        if ((to[k] & 0xFF000000) == 0) continue;
++        to[k] |= 0x8000;
++        if (p->linecoefenab && lineaddr[k] != 0xFFFFFFFF && lineaddr[k] != 0) to[k] |= ((lineaddr[k] & 0x7F) | 0x80) << 16;
++      }
++    }
++  }
++  __atomic_add_fetch(&rotation.done, last - first, __ATOMIC_RELEASE);
++  return 1;
++}
++
++/* 0: two sets of parameters by a window, or RBG1, which stay with the loop below */
++static int RotationDraw(RBGDrawInfo *rbg, int lineInc, int linecl)
++{
++  vdp2draw_struct *info = &rbg->info;
++  const int from = fixVdp2Regs->RPMD | rbg->rgb_type;
++  float at;
++  int k;
++
++  if (from > 2 || rbg->hres > ROTATION_MOST || rbg->vres > ROTATION_MOST) return 0;
++  for (at = 0, k = 0; k < rbg->hres; k++, at += (float)(1.0 / rbg->rotate_mval_h)) rotation_x[k] = at;
++  for (at = 0, k = 0; k < rbg->vres; k++, at += (float)(1.0 / rbg->rotate_mval_v)) rotation_y[k] = at;
++  if (info->LineColorBase != 0) {
++    for (k = 0; k < rbg->vres; k++) {
++      if ((fixVdp2Regs->LCTA.part.U & 0x8000) != 0) {
++        rbg->LineColorRamAdress = T1ReadWord(Vdp2Ram, info->LineColorBase + lineInc * (int)rotation_y[k]);
++        *rbg->line_texture.textdata++ = rbg->LineColorRamAdress | (linecl << 24);
++      }
++      else *rbg->line_texture.textdata++ = rbg->LineColorRamAdress;
++    }
++  }
++
++  rotation.rbg = rbg;
++  rotation.parameter = from == 1 ? &paraB : &paraA;
++  rotation.other = from == 2 && paraA.coefenab ? &paraB : NULL;
++  rotation.to = (u32 *)rbg->texture.textdata;
++  rotation.stride = rbg->hres + rbg->texture.w;
++  rotation.cols = rbg->hres;
++  rotation.rows = rbg->vres;
++  rotation.done = 0;
++  __atomic_store_n(&rotation.next, 0, __ATOMIC_RELEASE);
++  while (RotationHelp()) ;
++  while (__atomic_load_n(&rotation.done, __ATOMIC_ACQUIRE) < rbg->vres) YabThreadYield(); /* the other's last rows */
++  __atomic_store_n(&rotation.next, INT_MAX, __ATOMIC_RELEASE); /* nobody takes a row while the next picture is set up */
++  return 1;
++}
++
+ static void Vdp2DrawRotation_in(RBGDrawInfo * rbg) {
+ 
+   if (rbg == NULL) return;
+@@ -3961,6 +4267,8 @@ static void Vdp2DrawRotation_in(RBGDrawInfo * rbg) {
+ 	  return;
+   }
+ 
++  if (RotationDraw(rbg, lineInc, linecl)) return;
++
+   const float vstep = 1.0 / rbg->rotate_mval_v;
+   const float hstep = 1.0 / rbg->rotate_mval_h;
+   //for (j = 0; j < vres; j += vstep)
+@@ -4578,6 +4886,57 @@ void VIDOGLVdp1DrawEnd(void)
+ 
+ //////////////////////////////////////////////////////////////////////////////
+ 
++/* RG DS: all of the VDP1's memory and of the registers that Vdp1ReadTexture looks at, as a number. 0: not to be kept */
++static u64 Vdp1TextureKey(const vdp1cmd_struct *cmd, const YglSprite *sprite)
++{
++  const u64 mul = 0x9E3779B97F4A7C15ULL;
++  const int mode = (cmd->CMDPMOD >> 3) & 0x7;
++  const u32 dots = sprite->w * sprite->h, from = cmd->CMDSRCA * 8, colours = cmd->CMDCOLR * 8;
++  const u32 bytes = mode < 2 ? dots / 2 : mode < 5 ? dots : dots * 2;
++  u64 key, word;
++  u32 i;
++
++  if (mode > 5 || from + bytes > 0x80000 || (mode == 1 && colours + 32 > 0x80000)) return 0;
++  key = (u64)cmd->CMDCOLR | (u64)cmd->CMDSIZE << 16 | (u64)(cmd->CMDPMOD & 0x80F8) << 32 | (u64)fixVdp2Regs->SPCTL << 48;
++  key = (key ^ key >> 32) * mul;
++  if (mode == 1) {
++    for (i = 0; i < 32; i += 8) {
++      memcpy(&word, Vdp1Ram + colours + i, 8);
++      key = (key ^ key >> 32 ^ word) * mul;
++    }
++  }
++  for (i = 0; i + 8 <= bytes; i += 8) {
++    memcpy(&word, Vdp1Ram + from + i, 8);
++    key = (key ^ key >> 32 ^ word) * mul;
++  }
++  if (i < bytes) { /* four: 8 dots of 4 bits, an odd number of times */
++    word = 0;
++    memcpy(&word, Vdp1Ram + from + i, bytes - i);
++    key = (key ^ key >> 32 ^ word) * mul;
++  }
++  key ^= key >> 29;
++  return key * mul | 1;
++}
++
++/* one that isn't in this frame's list yet: decoded in an earlier frame, or now */
++static void Vdp1DrawTexture(vdp1cmd_struct *cmd, YglSprite *sprite, YglTexture *texture, float *colors, u64 id)
++{
++  YglCache c;
++  const u64 key = Vdp1TextureKey(cmd, sprite);
++  const int kept = key != 0 ? YglKeptSprite(_Ygl->texture_manager, key, sprite->w, sprite->h, texture, &c) : -1;
++
++  if (kept < 0) {
++    YglQuadGrowShading(sprite, texture, colors, &c);
++    YglCacheAdd(_Ygl->texture_manager, id, &c);
++    Vdp1ReadTexture(cmd, sprite, texture);
++    return;
++  }
++  YglCacheAdd(_Ygl->texture_manager, id, &c);
++  YglCacheQuadGrowShading(sprite, colors, &c);
++  if (kept == 0) Vdp1ReadTexture(cmd, sprite, texture);
++  else if (cmd->CMDPMOD & 0x8000) _Ygl->msb_shadow_count_[_Ygl->drawframe]++; /* as Vdp1ReadTexture does */
++}
++
+ void VIDOGLVdp1NormalSpriteDraw(u8 * ram, Vdp1 * regs, u8* back_framebuffer)
+ {
+   vdp1cmd_struct cmd;
+@@ -4689,9 +5048,7 @@ void VIDOGLVdp1NormalSpriteDraw(u8 * ram, Vdp1 * regs, u8* back_framebuffer)
+         return;
+       }
+ 
+-      YglQuadGrowShading(&sprite, &texture, col, &cash);
+-      YglCacheAdd(_Ygl->texture_manager, tmp, &cash);
+-      Vdp1ReadTexture(&cmd, &sprite, &texture);
++      Vdp1DrawTexture(&cmd, &sprite, &texture, col, tmp);
+       return;
+     }
+ 
+@@ -4706,10 +5063,7 @@ void VIDOGLVdp1NormalSpriteDraw(u8 * ram, Vdp1 * regs, u8* back_framebuffer)
+         return;
+       }
+ 
+-      YglQuadGrowShading(&sprite, &texture, NULL, &cash);
+-      YglCacheAdd(_Ygl->texture_manager, tmp, &cash);
+-
+-      Vdp1ReadTexture(&cmd, &sprite, &texture);
++      Vdp1DrawTexture(&cmd, &sprite, &texture, NULL, tmp);
+     }
+   }
+ }
+@@ -4903,9 +5257,7 @@ void VIDOGLVdp1ScaledSpriteDraw(u8 * ram, Vdp1 * regs, u8* back_framebuffer)
+         return;
+       }
+ 
+-      YglQuadGrowShading(&sprite, &texture, col, &cash);
+-      YglCacheAdd(_Ygl->texture_manager, tmp, &cash);
+-      Vdp1ReadTexture(&cmd, &sprite, &texture);
++      Vdp1DrawTexture(&cmd, &sprite, &texture, col, tmp);
+       return;
+     }
+ 
+@@ -4923,9 +5275,7 @@ void VIDOGLVdp1ScaledSpriteDraw(u8 * ram, Vdp1 * regs, u8* back_framebuffer)
+         return;
+       }
+ 
+-      YglQuadGrowShading(&sprite, &texture, NULL, &cash);
+-      YglCacheAdd(_Ygl->texture_manager, tmp, &cash);
+-      Vdp1ReadTexture(&cmd, &sprite, &texture);
++      Vdp1DrawTexture(&cmd, &sprite, &texture, NULL, tmp);
+     }
+ 
+   }
+@@ -5157,9 +5507,7 @@ void VIDOGLVdp1DistortedSpriteDraw(u8 * ram, Vdp1 * regs, u8* back_framebuffer)
+       return;
+     }
+ 
+-    YglQuadGrowShading(&sprite, &texture, col, &cash);
+-    YglCacheAdd(_Ygl->texture_manager, tmp, &cash);
+-    Vdp1ReadTexture(&cmd, &sprite, &texture);
++    Vdp1DrawTexture(&cmd, &sprite, &texture, col, tmp);
+     return;
+   }
+   else // No Gouraud shading, use same color for all 4 vertices
+@@ -5169,9 +5517,7 @@ void VIDOGLVdp1DistortedSpriteDraw(u8 * ram, Vdp1 * regs, u8* back_framebuffer)
+       YglCacheQuadGrowShading(&sprite, NULL, &cash);
+       return;
+     }
+-    YglQuadGrowShading(&sprite, &texture, NULL, &cash);
+-    YglCacheAdd(_Ygl->texture_manager, tmp, &cash);
+-    Vdp1ReadTexture(&cmd, &sprite, &texture);
++    Vdp1DrawTexture(&cmd, &sprite, &texture, NULL, tmp);
+   }
+   return;
+       }
+diff --git a/yabause/src/ygl.h b/yabause/src/ygl.h
+index fc28530..6b3af01 100644
+--- a/yabause/src/ygl.h
++++ b/yabause/src/ygl.h
+@@ -255,13 +255,31 @@ typedef struct {
+ } YglTexture;
+ 
+ #define HASHSIZE  (0xFFFF)
++/* RG DS: one table, looked through from where a key belongs. It was lists of nodes behind a table of 64K pointers, a
++ * cache miss for each, and that table was cleared (512 KB) every frame: now an entry counts if it has the table's age. */
++#define YGL_CACHE_SIZE (1 << 16)
+ typedef struct _YglCacheHash {
+ 	u64 addr;
+-	float x;
+-	float y;
+-	struct _YglCacheHash * next;
++	u32 age;
++	u16 x;
++	u16 y;
+ } YglCacheHash;
+ 
++#define YGL_KEPT_W 512
++#define YGL_KEPT_TILES_H 1024
++#define YGL_KEPT_H (YGL_KEPT_TILES_H + 1024) /* tiles, then sprites */
++#define YGL_KEPT_BLOCKS ((YGL_KEPT_W / 16) * (YGL_KEPT_TILES_H / 16))
++#define YGL_KEPT_SHELVES 32 /* a row of sprites of the same height, by 8 */
++#define YGL_KEPT_SPRITES (1 << 12)
++#define YGL_KEPT_SPRITES_MOST (YGL_KEPT_SPRITES * 3 / 4)
++#define YGL_KEPT_SIZE (1 << 14) /* twice the tiles that fit */
++typedef struct {
++	u64 key;
++	u32 age;
++	u16 x;
++	u16 y;
++} YglKept;
++
+ typedef struct {
+ 	unsigned int currentX;
+ 	unsigned int currentY;
+@@ -269,9 +287,28 @@ typedef struct {
+ 	unsigned int * texture;
+ 	unsigned int width;
+ 	unsigned int height;
+-	YglCacheHash *HashTable[HASHSIZE];
+-	YglCacheHash CashLink[HASHSIZE * 2];
+-	u32 CashLink_index;
++	YglCacheHash Cache[YGL_CACHE_SIZE];
++	u32 CacheAge;
++
++	/* RG DS: the first YGL_KEPT_H rows of the texture hold decoded VDP2 tiles that stay from frame to frame. They are
++	 * found by what they were decoded from, so it doesn't matter who wrote to VRAM. kept has the same picture in our
++	 * own memory; only rows with something new are sent. The mapped buffer has the rows below. */
++	unsigned int * kept;
++	YglKept * keptTable;
++	u32 keptAge;
++	unsigned int keptBlocks;  /* 16x16 each, the next free one */
++	unsigned int keptSmall;   /* the next 8x8 quarter of the last block that was split, 0: none */
++	unsigned int keptSmallAt;
++	int keptFull;
++	u64 keptDirty[2];         /* a bit for 16 rows: tiles, sprites */
++
++	/* the same for the VDP1's textures, on shelves below the tiles */
++	YglKept * keptSprites;
++	u32 keptSpritesAge;
++	unsigned int keptSpritesCount;
++	unsigned int keptSpritesY; /* the next free row */
++	struct { u16 x, y; } keptShelf[YGL_KEPT_SHELVES]; /* the open one of each height, y 0: none */
++	int keptSpritesFull;
+ 
+ 	//GLuint textureID;
+ 	//GLuint pixelBufferID;
+@@ -298,6 +335,9 @@ void YglTmPull(YglTextureManager * tm, u32 flg);
+ 
+ void YglCacheInit(YglTextureManager * tm);
+ void YglCacheDeInit(YglTextureManager * tm);
++/* 1: this tile is there, 0: it has a place now and is to be drawn to output, -1: no room, use the rest of the texture */
++int YglKeptTile(YglTextureManager * tm, u64 key, unsigned int size, YglTexture * output, YglCache * c);
++int YglKeptSprite(YglTextureManager * tm, u64 key, unsigned int w, unsigned int h, YglTexture * output, YglCache * c);
+ int YglIsCached(YglTextureManager * tm, u64, YglCache *);
+ void YglCacheAdd(YglTextureManager * tm, u64, YglCache *);
+ void YglCacheReset(YglTextureManager * tm);
+@@ -467,6 +507,14 @@ typedef struct {
+    u32 specialcolormode;
+ } YglProgram;
+ 
++/* RG DS: a run of VDP2 tiles that go to the same program, see YglTile */
++typedef struct {
++	YglProgram * program;
++	int priority;
++} YglTileRun;
++int YglTile(YglTileRun * run, const vdp2draw_struct * tile, const YglCache * c);
++void YglTileRunFrom(YglTileRun * run, int priority);
++
+ typedef struct {
+    int prgcount;
+    int prgcurrent;
+diff --git a/yabause/src/yglcache.c b/yabause/src/yglcache.c
+index aed99e0..931955d 100644
+--- a/yabause/src/yglcache.c
++++ b/yabause/src/yglcache.c
+@@ -45,91 +45,144 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
+ 
+ 
+ 
+-static u32 YglgetHash(u64 addr)
++/* Tiles that follow each other in VRAM (addr counts in 32 bytes) are neighbours here too, as they mostly are on the
++ * screen: four to a cache line. The palette and the rest move the whole lot elsewhere. */
++#define YGL_CACHE_STEPS 256
++static INLINE u32 YglgetHash(u64 addr)
+ {
+-  return ((addr>>4) & HASHSIZE);
++  return ((u32)(addr >> 5) + (u32)((addr >> 20) * 0x9E3779B1u >> 12) + (u32)(addr & 0x1F) * 0x4F1B) & (YGL_CACHE_SIZE - 1);
+ }
+ 
+-static YglCacheHash * YglgetNewCash(YglTextureManager * tm) {
++int YglIsCached(YglTextureManager * tm, u64 addr, YglCache * c) {
++  u32 at = YglgetHash(addr);
++  const u32 age = tm->CacheAge;
++  int steps = 0;
++
++  while (tm->Cache[at].age == age && steps++ < YGL_CACHE_STEPS) {
++    if (tm->Cache[at].addr == addr) {
++      c->x = tm->Cache[at].x;
++      c->y = tm->Cache[at].y;
++      return 1;
++    }
++    at = (at + 1) & (YGL_CACHE_SIZE - 1);
++  }
++  return 0;
++}
+ 
+-  YglCacheHash * rtn;
++//////////////////////////////////////////////////////////////////////////////
+ 
+-  if (tm->CashLink_index >= HASHSIZE * 2){
+-    printf("not enough cash");
+-    return NULL;
++void YglCacheAdd(YglTextureManager * tm, u64 addr, YglCache * c) {
++  u32 at = YglgetHash(addr);
++  int steps = 0;
++
++  while (tm->Cache[at].age == tm->CacheAge && tm->Cache[at].addr != addr) {
++    if (++steps == YGL_CACHE_STEPS) return; /* next to full: it is only drawn again */
++    at = (at + 1) & (YGL_CACHE_SIZE - 1);
+   }
+-  rtn = &tm->CashLink[tm->CashLink_index];
+-  tm->CashLink_index++;
+-  return rtn;
++  tm->Cache[at].addr = addr;
++  tm->Cache[at].age = tm->CacheAge;
++  tm->Cache[at].x = (u16)c->x;
++  tm->Cache[at].y = (u16)c->y;
+ }
+ 
+-int YglIsCached(YglTextureManager * tm, u64 addr, YglCache * c) {
++//////////////////////////////////////////////////////////////////////////////
+ 
+-  u32 hashkey;
+-  hashkey = YglgetHash(addr);  /* get hash */
++int YglKeptTile(YglTextureManager * tm, u64 key, unsigned int size, YglTexture * output, YglCache * c) {
++  u32 at = (u32)(key >> 40) & (YGL_KEPT_SIZE - 1);
++  unsigned int x, y;
+ 
+-  if (tm->HashTable[hashkey] == NULL) {  /* Empty Hash */
+-    return 0;        /* Not Found */
+-  }
+-  else {  /* needs liner search */
+-	  YglCacheHash *at = tm->HashTable[hashkey];
+-    while (at != NULL) {
+-      if (at->addr == addr) {  /* Find! */
+-        c->x = at->x;
+-        c->y = at->y;
+-        return 1;
+-      }
+-      at = at->next; 
++  while (tm->keptTable[at].age == tm->keptAge) { /* never full: there are half as many places */
++    if (tm->keptTable[at].key == key) {
++      c->x = tm->keptTable[at].x;
++      c->y = tm->keptTable[at].y;
++      return 1;
+     }
+-    return 0;  /* Not found */
++    at = (at + 1) & (YGL_KEPT_SIZE - 1);
+   }
+ 
+-  return 1;
++  if (size == 8 && tm->keptSmall != 0) {
++    x = tm->keptSmallAt % (YGL_KEPT_W / 16) * 16 + (tm->keptSmall & 1) * 8;
++    y = tm->keptSmallAt / (YGL_KEPT_W / 16) * 16 + (tm->keptSmall >> 1) * 8;
++    tm->keptSmall = (tm->keptSmall + 1) & 3;
++  }
++  else {
++    if (tm->keptBlocks == YGL_KEPT_BLOCKS) {
++      tm->keptFull = 1;
++      return -1;
++    }
++    x = tm->keptBlocks % (YGL_KEPT_W / 16) * 16;
++    y = tm->keptBlocks / (YGL_KEPT_W / 16) * 16;
++    if (size == 8) {
++      tm->keptSmall = 1;
++      tm->keptSmallAt = tm->keptBlocks;
++    }
++    tm->keptBlocks++;
++  }
++  tm->keptTable[at].key = key;
++  tm->keptTable[at].age = tm->keptAge;
++  tm->keptTable[at].x = (u16)x;
++  tm->keptTable[at].y = (u16)y;
++  tm->keptDirty[0] |= 1ULL << (y / 16);
++  c->x = x;
++  c->y = y;
++  output->w = YGL_KEPT_W - size;
++  output->textdata = tm->kept + y * YGL_KEPT_W + x;
++  return 0;
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////////
+ 
+-void YglCacheAdd(YglTextureManager * tm, u64 addr, YglCache * c) {
++int YglKeptSprite(YglTextureManager * tm, u64 key, unsigned int w, unsigned int h, YglTexture * output, YglCache * c) {
++  u32 at = (u32)(key >> 40) & (YGL_KEPT_SPRITES - 1);
++  const unsigned int shelf = (h - 1) / 8, high = (shelf + 1) * 8;
++  unsigned int x, y, row;
+ 
+-  u32 hashkey;
+-  YglCacheHash *add;
+-  hashkey = YglgetHash(addr);
+-
+-  if (tm->HashTable[hashkey] == NULL){
+-	add = YglgetNewCash(tm);
+-    add->addr = addr;
+-    add->x = c->x;
+-    add->y = c->y;
+-    add->next = NULL;
+-	tm->HashTable[hashkey] = add;
+-  }
+-  else{
+-	  YglCacheHash *at = tm->HashTable[hashkey];
+-    while (at != NULL) {
+-      if (at->addr == addr  ) { 
+-        at->addr = addr;
+-        at->x = c->x;
+-        at->y = c->y;
+-        return;
+-      }
+-      at = at->next; 
++  while (tm->keptSprites[at].age == tm->keptSpritesAge) {
++    if (tm->keptSprites[at].key == key) {
++      c->x = tm->keptSprites[at].x;
++      c->y = tm->keptSprites[at].y;
++      return 1;
+     }
+-
+-	add = YglgetNewCash(tm);
+-    add->addr = addr;
+-    add->x = c->x;
+-    add->y = c->y;
+-	add->next = tm->HashTable[hashkey];
+-	tm->HashTable[hashkey] = add;
++    at = (at + 1) & (YGL_KEPT_SPRITES - 1);
+   }
+ 
++  if (tm->keptShelf[shelf].y == 0 || tm->keptShelf[shelf].x + w > YGL_KEPT_W) {
++    if (tm->keptSpritesY + high > YGL_KEPT_H) {
++      tm->keptSpritesFull = 1;
++      return -1;
++    }
++    tm->keptShelf[shelf].x = 0;
++    tm->keptShelf[shelf].y = (u16)tm->keptSpritesY;
++    tm->keptSpritesY += high;
++  }
++  if (tm->keptSpritesCount == YGL_KEPT_SPRITES_MOST) {
++    tm->keptSpritesFull = 1;
++    return -1;
++  }
++  tm->keptSpritesCount++;
++  x = tm->keptShelf[shelf].x;
++  y = tm->keptShelf[shelf].y;
++  tm->keptShelf[shelf].x += (u16)w;
++
++  tm->keptSprites[at].key = key;
++  tm->keptSprites[at].age = tm->keptSpritesAge;
++  tm->keptSprites[at].x = (u16)x;
++  tm->keptSprites[at].y = (u16)y;
++  for (row = (y - YGL_KEPT_TILES_H) / 16; row <= (y + h - 1 - YGL_KEPT_TILES_H) / 16; row++) tm->keptDirty[1] |= 1ULL << row;
++  c->x = x;
++  c->y = y;
++  output->w = YGL_KEPT_W - w;
++  output->textdata = tm->kept + y * YGL_KEPT_W + x;
++  return 0;
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////////
+ 
+ void YglCacheReset(YglTextureManager * tm) {
+-	memset(tm->HashTable, 0, sizeof(tm->HashTable));
+-	tm->CashLink_index = 0;
++  if (++tm->CacheAge == 0) { /* once in four billion */
++    memset(tm->Cache, 0, sizeof(tm->Cache));
++    tm->CacheAge = 1;
++  }
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////////
+diff --git a/yabause/src/ygles.c b/yabause/src/ygles.c
+index 6126f29..62353dc 100644
+--- a/yabause/src/ygles.c
++++ b/yabause/src/ygles.c
+@@ -494,8 +494,14 @@ YglTextureManager * YglTMInit(unsigned int w, unsigned int h) {
+   tm = (YglTextureManager *)malloc(sizeof(YglTextureManager));
+   memset(tm, 0, sizeof(YglTextureManager));
+   tm->width = w;
+-  tm->height = h;
++  tm->height = h < YGL_KEPT_H + 512 ? YGL_KEPT_H + 512 : h;
+   tm->current = 0;
++  tm->kept = (unsigned int *)calloc(YGL_KEPT_W * YGL_KEPT_H, sizeof(unsigned int));
++  tm->keptTable = (YglKept *)calloc(YGL_KEPT_SIZE, sizeof(YglKept));
++  tm->keptAge = 1;
++  tm->keptSprites = (YglKept *)calloc(YGL_KEPT_SPRITES, sizeof(YglKept));
++  tm->keptSpritesAge = 1;
++  tm->keptSpritesY = YGL_KEPT_TILES_H;
+ 
+   YglTMReset(tm);
+ 
+@@ -503,7 +509,7 @@ YglTextureManager * YglTMInit(unsigned int w, unsigned int h) {
+ 
+     glGenBuffers(1, &tm->pixelBufferID_in[i]);
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[i]);
+-    glBufferData(GL_PIXEL_UNPACK_BUFFER, tm->width * tm->height * 4, NULL, GL_DYNAMIC_DRAW);
++    glBufferData(GL_PIXEL_UNPACK_BUFFER, tm->width * (tm->height - YGL_KEPT_H) * 4, NULL, GL_DYNAMIC_DRAW);
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+ 
+     glGetError();
+@@ -522,7 +528,7 @@ YglTextureManager * YglTMInit(unsigned int w, unsigned int h) {
+   
+     glBindTexture(GL_TEXTURE_2D, tm->textureID_in[i]);
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[i]);
+-    tm->texture_in[i] = (unsigned int *)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * tm->height * 4, GL_MAP_WRITE_BIT );
++    tm->texture_in[i] = (unsigned int *)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * (tm->height - YGL_KEPT_H) * 4, GL_MAP_WRITE_BIT );
+     if ((error = glGetError()) != GL_NO_ERROR)
+     {
+       YGLDEBUG("Fail to init YglTM->texture %04X", error);
+@@ -553,6 +559,9 @@ void YglTMDeInit(YglTextureManager * tm) {
+     tm->pixelBufferID_in[i] = 0;
+   }
+ 
++  free(tm->kept);
++  free(tm->keptTable);
++  free(tm->keptSprites);
+   free(tm);
+ }
+ 
+@@ -560,8 +569,44 @@ void YglTMDeInit(YglTextureManager * tm) {
+ 
+ void YglTMReset(YglTextureManager * tm  ) {
+   tm->currentX = 0;
+-  tm->currentY = 0;
+-  tm->yMax = 0;
++  tm->currentY = YGL_KEPT_H;
++  tm->yMax = YGL_KEPT_H;
++  if (tm->keptFull) { /* all that was drawn from it is with the GPU by now: start again with what is on the screen */
++    tm->keptFull = 0;
++    tm->keptBlocks = tm->keptSmall = 0;
++    tm->keptDirty[0] = 0;
++    if (++tm->keptAge == 0) {
++      memset(tm->keptTable, 0, YGL_KEPT_SIZE * sizeof(YglKept));
++      tm->keptAge = 1;
++    }
++  }
++  if (tm->keptSpritesFull) {
++    tm->keptSpritesFull = 0;
++    tm->keptSpritesCount = 0;
++    tm->keptSpritesY = YGL_KEPT_TILES_H;
++    memset(tm->keptShelf, 0, sizeof(tm->keptShelf));
++    tm->keptDirty[1] = 0;
++    if (++tm->keptSpritesAge == 0) {
++      memset(tm->keptSprites, 0, YGL_KEPT_SPRITES * sizeof(YglKept));
++      tm->keptSpritesAge = 1;
++    }
++  }
++}
++
++/* RG DS: the rows that have new tiles, those next to each other at once */
++static void YglKeptSend(YglTextureManager * tm) {
++  for (int half = 0; half < 2; half++) {
++    u64 dirty = tm->keptDirty[half];
++    int band = half * (YGL_KEPT_TILES_H / 16);
++    tm->keptDirty[half] = 0;
++    while (dirty != 0) {
++      int rows = 0;
++      while (!(dirty & 1)) { dirty >>= 1; band++; }
++      while (dirty & 1) { dirty >>= 1; rows++; }
++      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, band * 16, YGL_KEPT_W, rows * 16, GL_RGBA, GL_UNSIGNED_BYTE, tm->kept + band * 16 * YGL_KEPT_W);
++      band += rows;
++    }
++  }
+ }
+ 
+ #if 0
+@@ -585,10 +630,16 @@ void YglTmPush(YglTextureManager * tm){
+   if (tm->texture != NULL ) {
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[tm->current] );
+     glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
+-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tm->width, tm->yMax, GL_RGBA, GL_UNSIGNED_BYTE, 0);
++    if (tm->yMax > YGL_KEPT_H) {
++      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, YGL_KEPT_H, tm->width, tm->yMax - YGL_KEPT_H, GL_RGBA, GL_UNSIGNED_BYTE, 0);
++    }
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+     tm->texture = NULL;
+   }
++  if ((tm->keptDirty[0] | tm->keptDirty[1]) != 0) {
++    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
++    YglKeptSend(tm);
++  }
+ }
+ 
+ void YglTmPull(YglTextureManager * tm, u32 flg){
+@@ -599,10 +650,10 @@ void YglTmPull(YglTextureManager * tm, u32 flg){
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[tm->current]);
+ 
+     if (flg) {
+-      tm->texture_in[tm->current] = (int*)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * tm->height * 4, GL_MAP_WRITE_BIT /*| GL_MAP_INVALIDATE_BUFFER_BIT*/ );
++      tm->texture_in[tm->current] = (int*)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * (tm->height - YGL_KEPT_H) * 4, GL_MAP_WRITE_BIT /*| GL_MAP_INVALIDATE_BUFFER_BIT*/ );
+     }
+     else {
+-      tm->texture_in[tm->current] = (int*)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * tm->height * 4, GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
++      tm->texture_in[tm->current] = (int*)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * (tm->height - YGL_KEPT_H) * 4, GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
+     }
+     if (tm->texture_in[tm->current] == NULL) {
+       abort();
+@@ -659,14 +710,14 @@ void YglTMRealloc(YglTextureManager * tm, unsigned int width, unsigned int heigh
+ 
+     glGenBuffers(1, &new_pixelBufferID[i]);
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, new_pixelBufferID[i]);
+-    glBufferData(GL_PIXEL_UNPACK_BUFFER, width * height * 4, NULL, GL_DYNAMIC_DRAW);
++    glBufferData(GL_PIXEL_UNPACK_BUFFER, width * (height - YGL_KEPT_H) * 4, NULL, GL_DYNAMIC_DRAW);
+ 
+     int dh = tm->height;
+     if (dh > height) dh = height;
+ 
+     glBindBuffer(GL_COPY_READ_BUFFER, tm->pixelBufferID_in[tm->current]);
+     glBindBuffer(GL_COPY_WRITE_BUFFER, new_pixelBufferID[i]);
+-    glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, tm->width * dh * 4);
++    glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, tm->width * (dh - YGL_KEPT_H) * 4);
+     if ((error = glGetError()) != GL_NO_ERROR) {
+       YGLDEBUG("Fail to init new_texture %04X", error);
+       abort();
+@@ -679,7 +730,7 @@ void YglTMRealloc(YglTextureManager * tm, unsigned int width, unsigned int heigh
+   for (int i = 0; i < NUM_TEXTURE_BUFFER; i++) {
+ 
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, new_pixelBufferID[i]);
+-    new_texture[i] = (unsigned int *)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, width * height * 4, GL_MAP_WRITE_BIT );
++    new_texture[i] = (unsigned int *)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, width * (height - YGL_KEPT_H) * 4, GL_MAP_WRITE_BIT );
+     if ((error = glGetError()) != GL_NO_ERROR) {
+       YGLDEBUG("Fail to init new_texture %04X", error);
+       abort();
+@@ -699,6 +750,8 @@ void YglTMRealloc(YglTextureManager * tm, unsigned int width, unsigned int heigh
+   tm->width = width;
+   tm->height = height;
+   tm->texture = tm->texture_in[tm->current];
++  for (unsigned int i = 0; i < tm->keptBlocks; i += YGL_KEPT_W / 16) tm->keptDirty[0] |= 1ULL << (i / (YGL_KEPT_W / 16));
++  for (unsigned int y = YGL_KEPT_TILES_H; y < tm->keptSpritesY; y += 16) tm->keptDirty[1] |= 1ULL << ((y - YGL_KEPT_TILES_H) / 16);
+   //tm->textureID = new_textureID;
+   //tm->pixelBufferID = new_pixelBufferID;
+ 
+@@ -724,7 +777,7 @@ void YglTMAllocate(YglTextureManager * tm, YglTexture * output, unsigned int w,
+     *x = tm->currentX;
+     *y = tm->currentY;
+     output->w = tm->width - w;
+-    output->textdata = tm->texture + tm->currentY * tm->width + tm->currentX;
++    output->textdata = tm->texture + (tm->currentY - YGL_KEPT_H) * tm->width + tm->currentX;
+     tm->currentX += w;
+ 
+     if ((tm->currentY + h) > tm->yMax){
+@@ -2520,6 +2573,47 @@ void YglQuadOffset_in(vdp2draw_struct * input, YglTexture * output, YglCache * c
+ }
+ 
+ 
++/* RG DS: what YglCachedQuadOffset does for a tile that only differs from the last one in where it is, its picture and how
++ * that is flipped. YglTileRunFrom says that such a tile was just drawn in the long way. 0: no room, do it in that way. */
++void YglTileRunFrom(YglTileRun * run, int priority) {
++  YglLevel * level = &_Ygl->levels[priority];
++  run->program = priority <= 8 ? &level->prg[level->prgcurrent] : NULL;
++  run->priority = priority;
++}
++
++int YglTile(YglTileRun * run, const vdp2draw_struct * tile, const YglCache * c) {
++  YglProgram * program = run->program;
++  if (program == NULL || run->priority != tile->priority) return 0;
++  const int at = program->currentQuad;
++  if (at + YGL_MAX_NEED_BUFFER >= program->maxQuad) return 0;
++
++  const float sx = tile->coordincx, sy = tile->coordincy;
++  const float left = tile->vertices[0] * sx, right = tile->vertices[2] * sx;
++  const float top = tile->vertices[1] * sy, bottom = tile->vertices[5] * sy;
++  float * pos = program->quads + at;
++  pos[0] = left;  pos[1] = top;     pos[2] = right;  pos[3] = top;     pos[4] = right;  pos[5] = bottom;
++  pos[6] = left;  pos[7] = top;     pos[8] = right;  pos[9] = bottom;  pos[10] = left;  pos[11] = bottom;
++
++  const int x = (int)c->x, y = (int)c->y;
++  const int height = (int)(tile->vertices[5] - tile->vertices[1]);
++  float s0 = (float)x + ATLAS_BIAS, s1 = (float)(x + tile->cellw) - ATLAS_BIAS;
++  float t0 = (float)y + ATLAS_BIAS, t1 = (float)(y + height) - ATLAS_BIAS;
++  if (tile->flipfunction & 0x1) { const float s = s0; s0 = s1; s1 = s; }
++  if (tile->flipfunction & 0x2) {
++    t0 = (float)(y + tile->cellh) - ATLAS_BIAS;
++    t1 = (float)(y + tile->cellh - height) + ATLAS_BIAS;
++  }
++  texturecoordinate_struct * tex = (texturecoordinate_struct *)(program->textcoords + at * 2);
++  tex[0] = (texturecoordinate_struct){ s0, t0, 0.0f, 1.0f };
++  tex[1] = (texturecoordinate_struct){ s1, t0, 0.0f, 1.0f };
++  tex[2] = (texturecoordinate_struct){ s1, t1, 0.0f, 1.0f };
++  tex[3] = tex[0];
++  tex[4] = tex[2];
++  tex[5] = (texturecoordinate_struct){ s0, t1, 0.0f, 1.0f };
++  program->currentQuad = at + 12;
++  return 1;
++}
++
+ static int YglQuad_in(vdp2draw_struct * input, YglTexture * output, YglCache * c, int cash_flg);
+ 
+ float * YglQuad(vdp2draw_struct * input, YglTexture * output, YglCache * c){

@@ -2,7 +2,7 @@
 
 Which folder each system's games go in, which files work, and what is different about playing them. DS and 3DS aside, games run in RG DS Play with the same in-game menu and library as DS games.
 
-[Folders](#folders-and-file-types) · [Screen options](#screen-options) · [Game Boy](#game-boy-and-game-boy-color) · [Computers](#computers) · [Atari](#atari) · [Arcade](#arcade) · [Dreamcast](#dreamcast) · [ScummVM](#scummvm) · [DOS](#dos) · [Flash](#flash) · [EasyRPG](#easyrpg) · [Android](#android) · [More](#other-systems)
+[Folders](#folders-and-file-types) · [Screen options](#screen-options) · [Game Boy](#game-boy-and-game-boy-color) · [Computers](#computers) · [Atari](#atari) · [Arcade](#arcade) · [Dreamcast](#dreamcast) · [Saturn](#saturn) · [ScummVM](#scummvm) · [DOS](#dos) · [Flash](#flash) · [EasyRPG](#easyrpg) · [Android](#android) · [More](#other-systems)
 
 Turn on **Settings → Library → Systems → All systems** to see systems other than the DS. BIOS files are listed in [the README](../README.md#bios-files). [Dual-screen games](GAMES.md) have their own list.
 
@@ -30,6 +30,7 @@ For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an 
 | Sega Pico | `pico` | `.md` `.bin` `.gen` `.smd` |
 | Master System, Game Gear, SG-1000 | `sms` | `.sms` `.gg` `.sg` `.sc` |
 | Dreamcast | `dc` | `.gdi` `.cdi` `.chd` `.cue` `.m3u` |
+| Saturn (experimental) | `saturn` | `.chd` `.cue` `.m3u` `.iso` `.ccd` `.mds` |
 | PlayStation | `psx` | `.cue` `.chd` `.pbp` `.m3u` |
 | PlayStation 2 | `ps2` | `.iso` `.chd` `.cso` `.isz` `.cue` `.elf` |
 | PSP | `psp` | `.iso` `.cso` `.pbp` `.chd` |
@@ -53,7 +54,7 @@ For [custom box art](SCREENSCRAPER.md#custom-covers) in 0.9.4 and later, put an 
 | Flash | `flash` | `.swf`, game packs (`.zip`) |
 | Android (experimental) | `android` | `.apk` `.apks` `.xapk` `.apkm` |
 
-Cards laid out for stock firmware (`FC`, `SFC`, `PS`, `MDCD`, ...) are recognised too. Heavy 3DS, PS2, PSP, Dreamcast and Android games may not run well.
+Cards laid out for stock firmware (`FC`, `SFC`, `PS`, `MDCD`, ...) are recognised too. Heavy 3DS, PS2, PSP, Dreamcast, Saturn and Android games may not run well.
 
 For [Pocket Native](3DS.md#where-builds-go), drop the kit’s `Pocket Native` folder into `roms/3ds/`. If the ROM is already there, copy just its numbered build folder beside it.
 
@@ -172,6 +173,25 @@ B, A and Y are the cabinet's buttons 1 to 3. On Vs. boards you play the upper mo
 - The handheld's bottom button is the Dreamcast's A. The sticks stay sticks.
 - **Second screen → VMU screen** shows the VMU once a game draws on it. Each game has its own VMU file.
 - Heavy 3D games (Shenmue, Le Mans 24 Hours) may drop frames. Rewind is not available.
+
+## Saturn
+
+Experimental: speed and compatibility vary from game to game.
+
+- A BIOS is required: `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin` in the BIOS folder ([BIOS](../README.md#bios-files)). `.chd` is the preferred format.
+- Keep discs in `saturn`. Elsewhere the same files are taken for another system's.
+- A game on several discs needs an `.m3u` that names them, one per line, so the discs share one save and can be swapped.
+
+| Handheld | Saturn |
+| --- | --- |
+| Bottom, right button | A, B |
+| R | C |
+| Left, top button | X, Y |
+| L | Z |
+| L2, R2 | L, R |
+
+- The left stick works as the D-pad. The 3D Control Pad's analog stick is not supported yet.
+- Each game has the console's own 32 KiB of save memory to itself. The 4 MB RAM cartridge is always in.
 
 ## ScummVM
 

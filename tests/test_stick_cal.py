@@ -132,7 +132,7 @@ class StickCalibrationScreen(unittest.TestCase):
                 str(self.data / 'preferences.ini'), '--data',
                 str(self.data), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(path), '--seconds',
+                str(path), '--until-idle', '--seconds',
                 str(seconds), '--settings', '--section', 'controls', '--screenshot',
                 str(self.root / 'screen.bmp')
             ],

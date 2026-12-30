@@ -1,0 +1,6 @@
+config BR2_PACKAGE_LIBRETRO_YABASANSHIRO
+	bool "libretro-yabasanshiro"
+	help
+	  YabaSanshiro, the Saturn core RG DS Play loads for discs in a Saturn
+	  folder: /usr/lib/libretro/yabasanshiro_libretro.so. It needs the owner's
+	  BIOS (saturn_bios.bin, sega_101.bin or mpr-17933.bin) in /data/rgds/bios.

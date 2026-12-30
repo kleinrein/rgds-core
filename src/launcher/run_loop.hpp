@@ -2,6 +2,22 @@
 // The main loop.
 // Members of App in main.cpp; included once, right after the class.
 
+bool App::still_reading() const {
+    return !library_ready || !summary_ready || collection_loading || visibility_loading || facet_index.loading() ||
+           collection_filter.pending() || search_preview.pending() || addon_reader.pending() || media.loading() ||
+           worker > 0;
+}
+
+bool App::at_rest() const {
+    siginfo_t child{};
+    if (waitid(P_ALL, 0, &child, WEXITED | WNOHANG | WNOWAIT) == 0 || errno != ECHILD) {
+        return false; // a helper still runs, or its answer has not been read
+    }
+    return !still_reading() && !launching && toasts.empty() && !volume_toast && !hold.active() &&
+           !volume_keys.holding() && !power_key.holding() && !pointer_down && !carousel.dragging && !volume_drag &&
+           !brightness_drag && !touch_tail && !volume_unsaved && !brightness_unsaved;
+}
+
 int App::run() {
     // Scripted animation tests can replay a 16 ms clock even if the software
     // renderer takes longer than a refresh. Real input and normal previews use SDL.
@@ -9,7 +25,9 @@ int App::run() {
     const bool replay = o.preview && !o.boot_startup && !o.boot_warning && !o.usb_drive_screen &&
                         !o.input_script.empty() && o.seconds && std::getenv("RGDS_REPLAY_CLOCK");
     if (replay) {
-        s.GetTicks = []() -> Uint32 { return replay_ticks.load(); };
+        s.GetTicks = []() -> Uint32 {
+            return replay_ticks.load();
+        };
     }
     open();
     if (game_keyboard()) {
@@ -29,6 +47,10 @@ int App::run() {
     boot_scene_at = began;
     last_activity = began;
     int frames = 0;
+    Uint32 rest_since = 0;
+    // A script's own time. It moves on with the loop, never by more than one idle wait at once: on a busy computer a
+    // press would otherwise come before the page it was meant for, and the run would end before its last frames.
+    Uint32 script_ms = 0, script_at = began;
     std::set<int> visited_pages;
     if (!o.boot_startup && !o.game_menu && !o.roots.empty()) {
         start_worker("index");
@@ -205,7 +227,10 @@ int App::run() {
         }
         // sdl2-compat cannot forward synthetic SDL_TEXTINPUT through SDL_PushEvent.
         // Dispatch the whole script in order, including keys interleaved with text.
-        while (next_input < inputs.size() && s.GetTicks() - began >= inputs[next_input].time) {
+        const Uint32 script_now = s.GetTicks();
+        script_ms += std::min<Uint32>(script_now - script_at, 60);
+        script_at = script_now;
+        while (next_input < inputs.size() && script_ms >= inputs[next_input].time) {
             event(inputs[next_input++].event);
         }
         ui_trace.mark(UiTrace::Loop, rendered_frames, uint32_t(settings.page));
@@ -398,7 +423,7 @@ int App::run() {
                 action(direction < 0 ? 8 : 9);
                 last_activity = now;
             } else if (direction && !picker_open && horizontal_hold_page()) {
-                if (settings.page == Page::Library && !music_open) {
+                if (settings.page == Page::Library && !music_open && !home_editing()) {
                     hold_navigate(direction, hold.held_for(now));
                 } else {
                     action(direction < 0 ? 0 : 1);
@@ -445,7 +470,7 @@ int App::run() {
         }
         for (auto& bloom : blooms) {
             if (bloom.pack && (bloom.pack != world_index || !preferences.animations ||
-                int32_t(now - bloom.at) >= int32_t(TouchBloom::lifetime) || chat_open || launching)) {
+                               int32_t(now - bloom.at) >= int32_t(TouchBloom::lifetime) || chat_open || launching)) {
                 bloom = {};
                 dirty = true;
             }
@@ -508,6 +533,13 @@ int App::run() {
             feedback_frame_at = now;
             dirty = true;
         }
+        if (home_page_at && now - home_page_at < 260) {
+            dirty = true;
+        }
+        if (home_hold() && now - pointer_at >= 480) {
+            home_editor_grab();
+        }
+        home_editor_tick(now);
         bool ready = options_hold() && now - pointer_at >= 600;
         if (ready != options_ready) {
             options_ready = ready;
@@ -560,15 +592,22 @@ int App::run() {
         if (!launching && !animated && !carousel.dragging) {
             watch_library_assets(now);
         }
-        if (o.seconds && s.GetTicks() - began >= static_cast<Uint32>(o.seconds) * 1000) {
+        const Uint32 limit = static_cast<Uint32>(o.seconds) * 1000;
+        // Something it asked for is still being read: a few times the limit before giving up on it
+        const bool slow_read = o.until_idle && still_reading() && s.GetTicks() - began < limit * 4;
+        if (o.seconds && (inputs.empty() ? s.GetTicks() - began : script_ms) >= limit && !slow_read) {
             break;
+        }
+        if (world_visible() && world().lite) {
+            lite_tick(now);
         }
         if (now - clock_poll >= 250) {
             clock_poll = now;
             if (!drawn_status_stamp.empty() && status_stamp() != drawn_status_stamp) {
                 dirty = true;
             }
-            if (home_menu && preferences.home_layout == 1 && settings.page == Page::Library && !chat_open &&
+            if (((world_visible() && world().lite && settings.page != Page::Library) || lite_home() ||
+                 (home_menu && preferences.home_layout == 1 && settings.page == Page::Library)) && !chat_open &&
                 !launching && std::time(nullptr) != drawn_second) {
                 drawn_second = std::time(nullptr);
                 dirty = true;
@@ -579,18 +618,21 @@ int App::run() {
         }
         const bool ambient =
             preferences.animations && !cc.shade.visible() && !sleep_audio_parked &&
-            ((world_gallery() && picker_focus) ||
+            ((world_gallery() && gallery_world(picker_focus)) ||
              (world_visible() && world().current && !o.game_menu && settings.page == Page::Library && !home_menu &&
               !systems_menu && !picker_open && !launching && !music_open && !chat_open && !vt.open &&
               !model.games.empty() && preferences.layout == 0) ||
              (world_stage() &&
-              (world().finish != World::Finish::LCD || world_board() || (pearl_at && now - pearl_at < 230)) &&
+              (world().finish != World::Finish::LCD || world().breeze || world_board() ||
+               (pearl_at && now - pearl_at < 230)) &&
               (world().particles || world().drift || world().orbit || !world().layers.empty()) && !picker_open));
-        // Give selection feedback a short high-cadence window. Keep the
-        // existing idle artwork budget once the movement has settled.
-        const int world_interval = (selected_at && now - selected_at < 460) || (pearl_at && now - pearl_at < 230)
-                                       ? 16
-                                       : 33;
+        // Rotating models and the toolbar can move several pixels per frame.
+        const bool breeze_active = home_menu && settings.page == Page::Library && world_visible() && world().breeze;
+        const int world_interval =
+            breeze_active || (selected_at && now - selected_at < 460) || (pearl_at && now - pearl_at < 230) ||
+                    (breeze_motion.began && now - breeze_motion.began < BreezeMotion::travel + 430)
+                ? 16
+                : 33;
         if (ambient && !view_motion.running && now - world_frame >= Uint32(world_interval)) {
             world_frame = now;
             dirty = true;
@@ -726,6 +768,16 @@ int App::run() {
         // here woke the loop just past a vblank, so every frame of a view transition took two refreshes (~30 fps
         // on the RG DS Plus, RGDS_FRAME_LOG 2026-11-25: 6 ms of drawing, 50 ms of waiting a second per 18 frames).
         const int frame_left = std::clamp(16 - int(s.GetTicks() - feedback_frame_at), 1, 16);
+        if (o.until_idle && o.preview) {
+            // Half a second of it: longer than the loop's own slowest look at things (250 ms)
+            const Uint32 at = s.GetTicks();
+            if (next_input < inputs.size() || animated || dirty || feedback_active || motion_started || ambient ||
+                !at_rest()) {
+                rest_since = at;
+            } else if (at - rest_since >= 500) {
+                break;
+            }
+        }
         int wait_ms = animated || dirty                     ? 1
                       : feedback_active || motion_started   ? frame_left
                       : launching && preferences.animations ? int(std::min(50u, 75u - (now - launch_at) % 75))
@@ -812,6 +864,9 @@ int App::run() {
                << ",\"menu_music_playing\":" << sounds.music_playing()
                << ",\"music_samples\":" << sounds.music_samples() << ",\"menu_sounds\":" << preferences.menu_sounds
                << ",\"sound_volume\":" << preferences.sound_volume << ",\"sound_master\":" << sounds.master()
+               << ",\"lite_home\":" << lite.home << ",\"lite_group\":" << lite.group << ",\"lite_sub\":" << lite.sub
+               << ",\"lite_alarm\":" << int(lite.mode) << ",\"lite_editor\":" << int(lite.editor)
+               << ",\"lite_cursor\":" << lite.cursor
                << ",\"home_bar_focus\":" << home_bar_focus << ",\"sound_plays\":" << sounds.plays
                << ",\"sound_opens\":" << sounds.opens << ",\"sound_releases\":" << sounds.releases
                << ",\"sound_open_now\":" << sounds.open_now() << ",\"sound_reads\":" << sounds.reads
@@ -979,6 +1034,16 @@ int App::run() {
                << ",\"games_rows\":" << games_rows.size() << ",\"games_tab\":" << games_tab
                << ",\"recent_games\":" << summary.recent_games.size()
                << ",\"games_system\":" << std::quoted(games_system) << ",\"home_selected\":" << home_selected
+               << ",\"home_position\":" << home_position() << ",\"home_editing\":" << home_editing()
+               << ",\"home_undo\":" << he.undo.size() << ",\"home_tray\":" << he.tab
+               << ",\"home_held\":" << bool(he.held) << ",\"home_pages\":" << home_page_count()
+               << ",\"home_list\":" << std::quoted([&] {
+                      std::string names;
+                      for (size_t tile : home_list()) {
+                          names += (names.empty() ? "" : ",") + home_target(tile);
+                      }
+                      return names;
+                  }())
                << ",\"home_tiles\":" << home_tiles() << ",\"music_badge\":" << music_badge_phase(s.GetTicks())
                << ",\"music_playing\":" << (music_ready && music.playing())
                << ",\"first_game\":" << std::quoted(model.games.empty() ? std::string() : model.games.front().title)

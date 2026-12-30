@@ -37,7 +37,7 @@ class SettingsTests(unittest.TestCase):
         if script:
             path = self.root / "input.txt"
             path.write_text(script)
-            args += ["--input-script", str(path), "--seconds", "2"]
+            args += ["--input-script", str(path), "--until-idle", "--seconds", "2"]
         else:
             args += ["--frames", "1"]
         result = subprocess.run(
@@ -188,7 +188,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_animation_switch_is_saved_without_changing_the_default_theme(self):
         self.run_preview(
-            "".join(f"{20+i*20} key Down\n" for i in range(7)) + "160 key A\n200 key A\n",
+            "".join(f"{20+i*20} key Down\n" for i in range(8)) + "180 key A\n220 key A\n",
             extra=("--settings", "--section", "theme")
         )
         self.assertIn("animations=0", (self.root / "ui.ini").read_text())

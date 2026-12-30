@@ -44,7 +44,7 @@ class PlayGraphicsUiTests(unittest.TestCase):
                 str(self.root / 'prefs.ini'), '--state',
                 str(self.state), '--input-script',
                 str(inputs), '--screenshot',
-                str(self.root / 'screen.bmp'), '--seconds', '4'
+                str(self.root / 'screen.bmp'), '--until-idle', '--seconds', '4'
             ],
             cwd=ROOT,
             env=dict(os.environ, SDL_VIDEODRIVER='dummy'),

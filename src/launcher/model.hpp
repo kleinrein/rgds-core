@@ -59,8 +59,8 @@ struct SystemInfo {
     std::initializer_list<const char*> folder_extensions = {};
 };
 
-inline const std::array<SystemInfo, 44>& systems() {
-    static const std::array<SystemInfo, 44> list = {{
+inline const std::array<SystemInfo, 45>& systems() {
+    static const std::array<SystemInfo, 45> list = {{
         {"nds", "Nintendo DS", "DS", {".nds", ".dsi", ".srl", ".cia"}}, // .srl and .cia: DSiWare (runtime/dsiware.py)
         {"gba", "Game Boy Advance", "GBA", {".gba"}},
         {"gbc", "Game Boy Color", "GBC", {".gbc"}},
@@ -90,7 +90,9 @@ inline const std::array<SystemInfo, 44>& systems() {
         {"switch", "Nintendo Switch", "NSW", {".nro", ".nsp", ".xci"}},
         {"ps2", "PlayStation 2", "PS2", {}, {".iso", ".cso", ".isz", ".chd", ".cue", ".elf"}},
         {"psp", "PlayStation Portable", "PSP", {".iso", ".cso"}, {".pbp", ".chd"}},
-        {"dc", "Dreamcast", "DC", {".gdi", ".cdi"}, {".chd", ".cue", ".m3u"}},     // Flycast
+        {"dc", "Dreamcast", "DC", {".gdi", ".cdi"}, {".chd", ".cue", ".m3u"}}, // Flycast
+        // YabaSanshiro: the discs share their extensions with other systems, so only in their own folder
+        {"saturn", "Saturn", "SAT", {}, {".chd", ".cue", ".m3u", ".iso", ".ccd", ".mds"}},
         {"coleco", "ColecoVision", "COLECO", {".col", ".cv"}, {".rom", ".bin"}},   // Gearcoleco
         {"intellivision", "Intellivision", "INT", {".int"}, {".rom", ".bin"}},     // FreeIntv
         {"msx", "MSX", "MSX", {".mx1", ".mx2", ".cas"}, {".rom", ".dsk", ".m3u"}}, // blueMSX
@@ -220,6 +222,10 @@ inline const GamesFolder* games_folder(const std::string& name) {
         {"ps2", "ps2", ""},
         {"dc", "dc", ""},
         {"dreamcast", "dc", ""},
+        {"saturn", "saturn", ""},
+        {"sega saturn", "saturn", ""},
+        {"segasaturn", "saturn", ""},
+        {"ss", "saturn", ""},
         {"coleco", "coleco", ""},
         {"colecovision", "coleco", ""},
         {"intellivision", "intellivision", ""},

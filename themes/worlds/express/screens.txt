@@ -15,7 +15,7 @@ Settings ticket settings top left 82 80 68 -18 0
 Placeholder ledger settings top left 82 80 68 -18 0
 Confirm ledger settings top left 66 80 68 -18 0
 Timezone ledger clock top left 66 72 68 -18 0
-System ledger settings top left 106 78 68 -18 0
+System ledger system top left 106 78 68 -18 0
 DeviceInfo ledger display top left 82 80 68 -18 0
 Maintenance ledger update top left 82 80 68 -18 0
 Startup ledger play top left 82 80 68 -18 0
@@ -31,18 +31,18 @@ Appearance ledger palette top left 82 80 68 -18 0
 
 # power
 Power ledger power top left 120 78 68 -18 0
-BatteryHealth ledger power top left 120 80 68 -18 0
+BatteryHealth ledger battery top left 120 80 68 -18 0
 
 # sound
 Sound ticket sound top left 106 80 68 -18 0
 MenuSounds ledger music top left 120 80 68 -18 0
-Haptics ledger motion top left 120 80 68 -18 0
-Microphone ledger sound top left 120 80 68 -18 0
+Haptics ledger vibrate top left 120 80 68 -18 0
+Microphone ledger microphone top left 120 80 68 -18 0
 
 # control
-Controls ticket games top left 106 78 68 -18 0
-DSControls ledger games top left 120 80 68 -18 0
-StickCalibration ledger games top left 120 80 68 -18 0
+Controls ticket controls top left 106 78 68 -18 0
+DSControls ledger controls top left 120 80 68 -18 0
+StickCalibration ledger controls top left 120 80 68 -18 0
 
 # network
 Network ticket wifi top left 66 80 68 -18 0
@@ -70,12 +70,12 @@ GameSwitcher ticket games top left 82 72 68 -18 0
 Rewind ticket motion top left 82 72 68 -18 0
 Cheats ledger game top left 66 72 68 -18 0
 GameInfo ledger game top left 66 80 68 -18 0
-SaveGallery ticket files top left 82 72 68 -18 0
+SaveGallery ticket save top left 82 72 68 -18 0
 EmulatorOptions ledger settings top left 82 80 68 -18 0
 Graphics ticket display top left 82 80 68 -18 0
 PlayGraphics ledger display top left 82 80 68 -18 0
-ShaderPicker ledger display top left 82 80 68 -18 0
-ApplyShader ticket display top left 82 80 68 -18 0
+ShaderPicker ledger shader top left 82 80 68 -18 0
+ApplyShader ticket shader top left 82 80 68 -18 0
 KidMenu ticket games top left 82 80 68 -18 0
 
 # album
@@ -119,7 +119,7 @@ Home ticket globe top left 82 80 68 -18 0
 Videos ledger play top left 82 80 68 -18 0
 
 # books
-Books ledger library top left 82 80 68 -18 0
+Books ledger book top left 82 80 68 -18 0
 
 # activity
 Activity ticket heart top left 82 80 68 -18 0

@@ -54,7 +54,7 @@ class MediaLevelTests(unittest.TestCase):
                 str(self.root / 'data'), '--preferences',
                 str(self.root / 'preferences.ini'), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(self.root / 'input.txt'), '--seconds',
+                str(self.root / 'input.txt'), '--until-idle', '--seconds',
                 str(seconds), '--cache-report',
                 str(self.root / 'report.json')
             ],

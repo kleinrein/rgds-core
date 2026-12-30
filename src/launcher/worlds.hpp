@@ -1,5 +1,6 @@
 #pragma once
 #include "launcher/model.hpp"
+#include "launcher/carousel.hpp"
 #include "launcher/world_grade.hpp"
 #include <charconv>
 #include <array>
@@ -437,19 +438,22 @@ struct World {
 
     std::vector<WorldLayer> layers;
     std::map<std::string, fs::path> icons;
-    std::string id, name = "CORE Classic", activity_title;
+    std::string id, name = "CORE Classic", activity_title, category = "Retro";
     fs::path root, scene, base, music, hide, paper;
     WorldGrade grade;
     std::vector<World> variations;
     std::string variation_id, variation_name = "Original";
+
     bool dark_lcd() const { return night && finish == Finish::LCD; }
+
     // The user's colour mode belongs to CORE Classic.
     Theme palette;
     bool night = false;
     int radius = 14, particles = 0, period = 15;
     int margin = 20, gap = 40;
     int icon_x = 0, icon_y = 0, icon_size = 0, drift = 0;
-    bool bubbles = false, orbit = false, glass = false, tide = false;
+    std::map<std::string, BreezeTrack> game_tracks;
+    bool bubbles = false, orbit = false, breeze = false, lite = false, glass = false, tide = false;
     bool sparkles = false, centered = false;
 
     const char* activity_name() const {
@@ -523,21 +527,33 @@ struct World {
     }
 };
 
+// Shared with tools/world.py and the pack coverage tests. Scene sprites are pack-specific.
+inline constexpr const char* world_ui_icons[] = {
+    "controls", "key",      "camera",    "microphone", "compass", "games",    "game",    "play",   "heart",    "clock",
+    "settings", "chat",     "music",     "album",      "apps",    "sun",      "sound",   "wifi",   "display",  "power",
+    "files",    "profile",  "update",    "globe",      "library", "shutdown", "palette", "type",   "daylight", "motion",
+    "grid",     "contrast", "wallpaper", "system",     "sliders", "save",     "load",    "shader", "restart",  "home",
+    "battery",  "sleep",    "vibrate",   "touch",      "info",    "trash",    "fast",    "book",   "logout"};
+
 inline World load_world(const fs::path& dir) {
     World w;
     w.root = dir;
-    for (const char* name :
-         {"controls", "key", "camera", "microphone", "compass", "games", "play", "heart", "clock", "settings", "chat",
-          "music", "album", "apps", "sun", "sound", "wifi", "display", "power", "files", "profile", "update", "globe",
-          "library", "shutdown", "palette", "type", "daylight", "motion", "grid", "contrast", "wallpaper",
-          // Optional art for rows that otherwise share a fallback (see App::ui_icon).
-          "system", "sliders", "save", "load", "shader", "restart", "home", "battery", "sleep", "vibrate", "touch",
-          "info", "trash", "fast", "book", "fish0", "fish1", "fish2", "fish3", "left0", "left1", "left2", "left3"}) {
+    auto load_icon = [&](const char* name) {
         const auto path = dir / "icons" / (std::string(name) + ".bmp");
         std::error_code ec;
         if (fs::file_size(path, ec) <= 256 * 1024 && !ec) {
             w.icons.emplace(name, path);
         }
+    };
+    for (const char* name : world_ui_icons) {
+        load_icon(name);
+    }
+    // Optional scene sprites and alternate shortcut art.
+    for (const char* name :
+         {"tile-day",   "tile-night", "cursor",    "bar-display", "bar-album", "bar-heart",  "bar-chat", "bar-profile",
+          "bar-update", "bar-grid",   "bar-clock", "hover",       "fish0",     "fish1",      "fish2",    "fish3",
+          "left0",      "left1",      "left2",     "left3",       "disc",      "reflection", "orb",      "meridians"}) {
+        load_icon(name);
     }
     w.layers = load_layers(dir / "layers.txt");
     w.id = dir.filename().string();
@@ -579,9 +595,11 @@ inline World load_world(const fs::path& dir) {
         return n;
     };
     w.name = config.at("name");
-    if (config.size() != 17 + config.count("finish") + config.count("library") + config.count("activity") +
-                             config.count("unlock") + config.count("activity_name") + config.count("home_view") +
-                             config.count("menu_view") + config.count("library_view") ||
+    w.category = config.count("category") ? config.at("category") : "";
+    if (w.category.size() > 40 ||
+        config.size() != 17 + config.count("category") + config.count("finish") + config.count("library") +
+                             config.count("activity") + config.count("unlock") + config.count("activity_name") +
+                             config.count("home_view") + config.count("menu_view") + config.count("library_view") ||
         config.at("schema") != "1" || w.name.empty() || w.name.size() > 40 ||
         (config.at("effect") != "sparkles" && config.at("effect") != "embers") ||
         (config.at("anchor") != "center" && config.at("anchor") != "left")) {
@@ -650,7 +668,16 @@ inline World load_world(const fs::path& dir) {
                        .at(config.at("unlock"));
     }
     w.bubbles = choice("settings", "bubbles", "drawers");
-    w.orbit = choice("home", "orbit", "shelf");
+    w.breeze = config.at("home") == "breeze" && w.finish == World::Finish::LCD && w.home_view == World::HomeView::Rows;
+    if (w.breeze) {
+        const auto path = dir / "game-motion.txt";
+        if (fs::is_regular_file(path) && fs::file_size(path) <= 256 * 1024) {
+            std::ifstream input(path);
+            w.game_tracks = BreezeTrack::read(input);
+        }
+    }
+    w.lite = config.at("home") == "lite" && w.finish == World::Finish::LCD && w.home_view == World::HomeView::Rows;
+    w.orbit = !w.breeze && !w.lite && choice("home", "orbit", "shelf");
     w.glass = choice("material", "glass", "paper");
     w.tide = choice("motion", "tide", "snap");
     w.sparkles = config.at("effect") == "sparkles";
@@ -747,11 +774,7 @@ inline World load_world(const fs::path& dir) {
     if (fs::is_directory(dir / "icons")) {
         for (const auto& screen : w.screens) {
             if (!screen.icon.empty() && !w.icons.count(screen.icon)) {
-                const auto path = dir / "icons" / (screen.icon + ".bmp");
-                std::error_code ec;
-                if (fs::file_size(path, ec) <= 256 * 1024 && !ec) {
-                    w.icons.emplace(screen.icon, path);
-                }
+                load_icon(screen.icon.c_str());
             }
         }
     }
@@ -802,7 +825,8 @@ inline World load_world(const fs::path& dir) {
             v.palette = load_theme(file, w.palette);
             v.grade = WorldGrade::load(path / "grade.txt");
             for (auto& layer : v.layers) {
-                if (v.grade.strength && (layer.event == WorldLayer::Event::Select || v.finish == World::Finish::Terminal)) {
+                if (v.grade.strength &&
+                    (layer.event == WorldLayer::Event::Select || v.finish == World::Finish::Terminal)) {
                     layer.colour = v.palette.at("accent");
                 }
             }

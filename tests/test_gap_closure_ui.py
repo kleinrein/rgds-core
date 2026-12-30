@@ -26,7 +26,7 @@ class GapClosureUiTests(unittest.TestCase):
         # Settings > Library opens on Scan for games, then Show all systems: step onto the rows these tests count from.
         if mode == 'settings': keys = ['Down', 'Down', *keys]
         script.write_text(
-            ''.join(f'{60+i*65} key {key}\n{80+i*65} key-up {key}\n' for i, key in enumerate(keys)) + text
+            ''.join(f'{60+i*130} key {key}\n{80+i*130} key-up {key}\n' for i, key in enumerate(keys)) + text
         )
         report = self.root / 'report.json'
         args = ['--game-menu', '--game-core', 'rgds-experimental', '--game-rom',
@@ -40,7 +40,7 @@ class GapClosureUiTests(unittest.TestCase):
                 str(self.data), '--preferences',
                 str(self.prefs), '--state',
                 str(self.root / 'state'), '--input-script',
-                str(script), '--seconds', '2', '--cache-report',
+                str(script), '--until-idle', '--seconds', '6', '--cache-report',
                 str(report), '--screenshot',
                 str(self.root / 'screen.bmp')
             ],
@@ -48,7 +48,7 @@ class GapClosureUiTests(unittest.TestCase):
             env=dict(os.environ, SDL_VIDEODRIVER='dummy'),
             capture_output=True,
             text=True,
-            timeout=6
+            timeout=30
         )
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(report.read_text())

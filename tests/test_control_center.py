@@ -64,7 +64,7 @@ class ControlCenterUITests(unittest.TestCase):
                 str(self.root / 'preferences.ini'), '--state',
                 str(self.state), '--input-script',
                 str(self.root / 'input.txt'), '--cache-report',
-                str(self.root / 'report.json'), '--seconds',
+                str(self.root / 'report.json'), '--until-idle', '--seconds',
                 str(seconds)
             ],
             cwd=ROOT,

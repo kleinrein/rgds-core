@@ -93,6 +93,9 @@ void App::reload_themes() {
     light_theme = std::move(light);
     dark_theme = std::move(dark);
     select_theme();
+    if (picker_open && gallery_sheet()) {
+        open_gallery_picker();
+    }
 }
 
 void App::remember_appearance(bool announce) {
@@ -298,6 +301,9 @@ void App::appearance_row(SDL_Renderer* r, int y, int i) {
     case 9:
         choice_row(r, y, i, "Background", *choice_spec(settings.page, i));
         break;
+    case 14:
+        list_row(r, y, i, "Home tiles", preferences.home_tiles.empty() ? "Default" : "Custom", true, nullptr, false);
+        break;
     case 13:
         list_row(r, y, i, "Variation", world().variation_name, true, nullptr, false);
         break;
@@ -381,7 +387,15 @@ void App::choose_appearance(int choice) {
         settings.enter();
         dirty = true;
         return;
+    case 14:
+        if (!step) {
+            settings.page = Page::Library;
+            return_home();
+            home_editor_open();
+        }
+        return;
     case 6:
+        settings.motion_row = settings.focus;
         settings.page = Page::Motion;
         settings.focus = 0;
         dirty = true;
@@ -446,15 +460,7 @@ void App::choose_appearance(int choice) {
     }
     case 12: {
         if (!step) {
-            std::vector<std::string> names;
-            names.reserve(worlds.size());
-            for (const auto& pack : worlds) {
-                names.push_back(pack.name);
-            }
-            show_picker("CORE Worlds", names, int(world_index), [this](int n) {
-                preferences.world = worlds.at(size_t(n)).id;
-                remember_appearance();
-            });
+            open_gallery_picker();
             return;
         }
         const auto next = std::clamp(int(world_index) + (choice ? 1 : -1), 0, int(worlds.size()) - 1);

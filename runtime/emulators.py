@@ -1145,7 +1145,7 @@ def launch_plan(core, app, data, rom, prepare=True, identity=None, fresh_start=F
         if system in ("ps2", "zxnext"):
             env.update(RGDS_PLAY_REWIND="0", RGDS_NO_CHECKPOINTS="1")
         if system == "ps2": env["XDG_CONFIG_HOME"] = env["HOME"]
-        if rgds_os() and system not in ("ps2", "psp", "n64", "dc"):
+        if rgds_os() and system not in ("ps2", "psp", "n64", "dc", "saturn"):
             # The emulation core: the session keeps itself on CPUs 0-2, Play's main loop goes to CPU 3, real-time.
             env.setdefault("RGDS_PLAY_CPU", "3")
         if system not in MGBA_SYSTEMS:

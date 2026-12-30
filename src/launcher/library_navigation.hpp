@@ -7,6 +7,7 @@ void App::select_game(size_t index, bool animate) {
         return;
     }
     model.selected = std::min(index, model.games.size() - 1);
+    carousel.loop = 0;
     selected_at = s.GetTicks();
     if (animate) {
         cover_motion_at = selected_at;
@@ -31,7 +32,8 @@ void App::navigate(int delta) {
     if (next != size_t(previous)) {
         sound_intent(MenuCue::Navigate);
     }
-    select_navigation(next, std::abs(previous - static_cast<long>(next)) <= 3);
+    home_loop();
+    select_navigation(next, carousel.loop || std::abs(previous - static_cast<long>(next)) <= 3);
 }
 
 void App::hold_navigate(int direction, unsigned held) {

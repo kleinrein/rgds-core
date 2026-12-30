@@ -1,12 +1,12 @@
 # CORE Worlds
 
-Open **Settings → Theme → CORE Worlds**. CORE Worlds is the first option in every theme. Press A to open the gallery. Move with the D-pad or tap a card to preview Home with Games selected on the upper panel. The checkmark stays on the saved theme. Swipe vertically, drag the scrollbar or press Up and Down to browse more themes. Press A or tap Apply to save, or press B to cancel. The preview keeps the current soundtrack playing. Enable menu music in Sound to hear the selected loop.
+Open **Settings → Theme → CORE Worlds**. CORE Worlds is the first option in every theme. Press A to open the gallery. Move with the D-pad or tap a card to preview Home with Games selected on the upper panel. The checkmark stays on the saved theme. Flick vertically to coast through the collection, hold Up or Down, or drag the right edge to move quickly. Tap a category or press L or R to switch collections. Each collection remembers your place until you close the picker. Press Y or tap Shuffle to preview another theme in the current collection. Press A or tap Apply to save, or press B to cancel. The preview keeps the current soundtrack playing. Enable menu music in Sound to hear the selected loop.
 
-Each pack controls Home, icons, backgrounds and colours. The Theme page keeps CORE Worlds, Animations and Typeface. Each world or variation sets its own light or dark palette, so Colour mode and the Control Center's Light/Dark tile belong to Classic. Switch back to Classic to restore its layout, icons, accent, time-of-day, High contrast and colour mode. The profile stores a directory ID in `ui.ini`. A missing pack falls back to CORE Classic.
+Each pack controls how Home looks, its icons, backgrounds and colours. Which tiles Home shows is [your own choice](UI.md#home-tiles) and follows you through every pack. The Theme page keeps CORE Worlds, Home tiles, Animations and Typeface. Each world or variation sets its own light or dark palette, so Colour mode and the Control Center's Light/Dark tile belong to Classic. Switch back to Classic to restore its layout, icons, accent, time-of-day, High contrast and colour mode. The profile stores a directory ID in `ui.ini`. A missing pack falls back to CORE Classic.
 
 ## Theme transitions
 
-New profiles start with **Theme** under **Settings → Theme → Animations → Style**. CORE Classic uses Core Pulse, a diamond opening from the hinge. Each bundled world has its own reveal, with Back playing the reverse. Variations start with their world's motion and supply their own highlight colour. Custom packs without a matching effect use Core Pulse.
+New profiles start with **Theme** under **Settings → Theme → Animations → Style**. CORE Classic uses Core Pulse, a diamond opening from the hinge. Sky Breeze also uses Core Pulse. Other bundled worlds have their own reveals. Back plays the reverse. Variations start with their world's motion and supply their own highlight colour. Custom packs without a matching effect use Core Pulse.
 
 To use any of the 19 motions, highlight **Style** and press **A** or tap **Browse motions**. Move through the list or tap a row to preview it once on the upper screen. Press **Y** or tap **Replay** to see it again. **A** applies the selection and **B** cancels. **World default** restores the original motion.
 
@@ -39,6 +39,7 @@ Apply a world in CORE Worlds, then open **Settings → Theme → Variation**. Fo
 | Red Express | Golden Hour · Night Train | Passing Train |
 | Retro Pearl | Onyx Pink | Pixel Steps |
 | Side B | Blue Note · Disco Fever | Vinyl Groove |
+| Sky Breeze | Midnight | Core Pulse |
 | Star Chart | Nebula · Solar Eclipse | Orbit |
 | Sunfruit | Cherry Blossom · Lemon Grove | Falling Leaves |
 | Tactile | Forest Leather · Oxblood | Page Turn |
@@ -62,6 +63,8 @@ The launcher blends the mapped colours with the original artwork once when loadi
 | Zero Trace · `zerotrace` | A radar sweeps a phosphor-green globe. In Live Wire, rotate the connectors to light all 16 nodes from the top left. | Columns of bits clear across both panels. |
 | Violet Rush · `violet` | Reflections shimmer under the arcade skyline. Dodge 15 cars in Neon Run with three lives. | Twin neon lines sweep away from the hinge. |
 | Tactile · `tactile` | A leather desk with turning brass wheels. In Brass Rings, move the stack to the right peg in as few moves as possible. | Brass-edged covers slide apart. |
+| NDS Lite · `nds-lite` | The upper panel shows the active profile, clock and calendar. Select the small handheld below the slots for Settings, then press Y and open Theme to switch Worlds. Press Y for the full settings index or your usual Home tiles. |
+| Sky Breeze · `sky-breeze` | Choose Original or Midnight under Theme → Variation. Games has a globe, Recents a clock, Settings moving gears and Last played a turning disc with the game icon when available. Favourites shows the same rotating star from Home and the toolbar. Chat has paired bubbles, Music a reflective disc with moving levels, Album a carousel of prints and Apps a turning bag. Display shows a five-cube orbit. The bottom action spans the screen when a shortcut has focus. GBA pins show a cartridge with a five-second turn cycle. Other pinned games use their icon with one of four movements and a tempo derived from the filename. Renaming or rearranging the tile preserves the motion. The Home editor and profile permissions determine which tiles appear. The cursor moves between three positions before the strip scrolls. Tap a side tile to select it, then tap again or press A to open it. Edge arrows move one place. Up moves to the shortcuts, Down returns to the carousel. The four-square shortcut opens Tile Shift. | Two panels fold away from the hinge. |
 | Retro Pearl · `shell` | A live clock and monthly calendar sit above a sliding strip of original pixel-art tiles. Tap a side tile to center it. Tap it again or press Open to launch. Down moves to the dock. In Tile Shift, slide the eight numbered tiles into order. Its ElevenLabs bell loop plays on Home when menu music is enabled, with short matching controls and lid cues. | Two panels fold away from the hinge. |
 | Sunfruit · `sunfruit` | Butterflies drift over the orchard. In Fruit Crush, merge matching fruit until one reaches 64. | Golden tips lift the canopy away. |
 | Frostfjord · `summit` | An aurora rolls over a Nordic peak. In Ice Drift, slide across the glacier to collect all seven flags. | Wind sweeps away bands of ice. |
@@ -100,14 +103,14 @@ Use Column home layout and tap the button beside the clock. With a controller, m
 
 ## Build a pack
 
-Copy [Crystal](../themes/worlds/crystal) or [Pocket Room](../themes/worlds/room) into a new directory under `themes/worlds`. Use 1–48 lowercase ASCII letters, digits, underscores or hyphens for its ID. Change the name in `world.ini` and restart the launcher. Invalid manifests and invalid layouts are skipped. The packs contain data only.
+Copy [Crystal](../themes/worlds/crystal) or [Pocket Room](../themes/worlds/room) into a new directory under `themes/worlds`. Use 1–48 lowercase ASCII letters, digits, underscores or hyphens for its ID. Change the name in `world.ini` and restart the launcher. Set an optional category in `world.ini`, for example `category=Nature`. The bundled categories are Nature, Playful, Retro and Travel. A new name of up to 40 bytes creates a tab automatically. Every pack appears in All, including packs without a category. Invalid manifests and invalid layouts are skipped. The packs contain data only.
 
 | File | Role |
 | --- | --- |
 | world.ini | Schema 1, name, materials, motion, layout styles, focus coordinates and particle settings |
 | palette.ini | The pack's only palette, in the standard launcher format. `mode=dark` or `mode=light` tells the launcher how to draw shadows, glass and the status symbols around it. Packs without it use their `light.ini` |
 | scene.bmp, base.bmp | Upper artwork below the status strip and lower artwork. Target 640 × 432 and 640 × 480 proportions |
-| icons/*.bmp | Transparent 128 × 128 icons. See Tactile, Sunfruit or Frostfjord for the extended set. Optional `system`, `sliders`, `save`, `load`, `shader`, `restart`, `home`, `battery`, `sleep`, `vibrate`, `touch`, `info`, `trash`, `fast` and `book` give rows and game menu tiles their own art. Without them a row uses related art (`settings`, `palette`, `power`, `daylight`, `library`) or the built-in symbol |
+| icons/*.bmp | Square transparent 32-bit BMPs. Use 128 × 128 for large artwork and 96 × 96 for compact controls. The [launcher icon list](../src/launcher/worlds.hpp) and the third column of screens.txt define the required set. |
 | hide.bmp, paper.bmp | Optional leather header and paper card textures. Use Tactile as a sizing reference |
 | screens.txt | Optional per-screen layouts, spacing, icons and transition paths |
 | views.txt | Optional layout settings for each area of the launcher |
@@ -117,7 +120,7 @@ Copy [Crystal](../themes/worlds/crystal) or [Pocket Room](../themes/worlds/room)
 | menu.wav | Optional menu loop. The bundled worlds use mono 32 kHz IMA ADPCM |
 | sounds/*.wav | Optional feedback clips. Use mono 16-bit PCM at 32 kHz. Missing cues use the standard set |
 
-Choose home style `orbit` or `shelf`, library `current` or `rack`, settings `bubbles` or `drawers`, material `glass` or `paper`, and motion `tide` or `snap`. Set `icon_x`, `icon_y`, `icon_size` and `float` to position the active item inside the upper artwork. Check both ends of its travel. The loader in [worlds.hpp](../src/launcher/worlds.hpp) defines all limits.
+Choose home style `orbit`, `shelf` or `breeze`, library `current` or `rack`, settings `bubbles` or `drawers`, material `glass` or `paper`, and motion `tide` or `snap`. Set `icon_x`, `icon_y`, `icon_size` and `float` to position the active item inside the upper artwork. Check both ends of its travel. The loader in [worlds.hpp](../src/launcher/worlds.hpp) defines all limits.
 
 ### Create and preview a world
 
@@ -130,7 +133,15 @@ python3 tools/world.py preview tidepool --page controls --page sound
 python3 tools/world.py preview tidepool
 ```
 
-Use `--base room` to start with paper controls. Any installed pack can be used as a base. Set the optional `finish` field in `world.ini` to `terminal`, `neon`, `lcd`, `orchard`, `frost` or `leather` to style the launcher controls and Home scene. For the bundled geometry use shelf rows with terminal, LCD or frost and orbit rows with neon, leather or orchard. Orchard and frost take every control colour from the pack's palette: an active capsule uses `accent` with `on_accent` text, a resting one `panel` with `ink`, and shadows follow `line` and `background`. LCD replaces the Home rows with a single horizontal strip and uses the launcher clock and calendar. LCD and leather use three columns in Settings. Neon offsets alternating rows in its four-column layout. The material still supplies the base widget geometry and the app and game palette conventions. The tool refuses to overwrite an existing pack. It uses an isolated profile and writes both panels into each BMP in `build/worlds/tidepool`. A preview fails if the launcher falls back to Classic. The preview set covers direct launcher entries. Use interactive preview for game menus, content-dependent views and motion.
+`new` copies the base artwork so the layout can be previewed immediately. Replace the starter icons with a complete set illustrated for the new World. Choose objects, silhouettes, line weights and details that belong to its scenes. A palette swap or a new border around a shared drawing is insufficient. Supply all 49 launcher icons and any custom names in `screens.txt`.
+
+Run `python3 tools/world.py icons tidepool` to check the pack against all installed Worlds. Omit the name to audit every pack. The audit leaves files untouched and reports missing or invalid BMPs, hard-edged transparency and exact artwork shared across packs, even under different names. The same checks run in `python3 -m unittest discover -s tests -p test_world_icons.py`.
+
+Install Pillow and add `--proof` to the icons command to render a labelled sheet in `build/worlds/tidepool/icons.png`. Review it alongside the Home and Settings previews. The automated checks cannot judge stylistic consistency or catch recoloured copies.
+
+Back arrows, checkmarks and chevrons follow the button colour. Older packs with missing artwork use related pack art or a smooth symbol in the active palette. Simple pixel remains a Classic preference.
+
+Use `--base room` to start with paper controls. Any installed pack can be used as a base. Set the optional `finish` field in `world.ini` to `terminal`, `neon`, `lcd`, `orchard`, `frost` or `leather` to style the launcher controls and Home scene. For the bundled geometry use shelf rows with terminal, LCD or frost and orbit rows with neon, leather or orchard. Orchard and frost take every control colour from the pack's palette: an active capsule uses `accent` with `on_accent` text, a resting one `panel` with `ink`, and shadows follow `line` and `background`. LCD replaces the Home rows with a single horizontal strip and uses the launcher clock and calendar. With `finish=lcd` and the default row layout, `home=breeze` moves the shortcuts above the strip and replaces the clock and calendar with the selected icon and title. Shortcuts reuse the display, album, heart, chat, profile, update, grid and clock icons. Older packs can fall back to `bar-*` files if the corresponding icon is missing. LCD and leather use three columns in Settings. Neon offsets alternating rows in its four-column layout. The material still supplies the base widget geometry and the app and game palette conventions. The tool refuses to overwrite an existing pack. It uses an isolated profile and writes both panels into each BMP in `build/worlds/tidepool`. A preview fails if the launcher falls back to Classic. The preview set covers direct launcher entries. Use interactive preview for game menus, content-dependent views and motion.
 
 ### Screen layouts and motion
 
@@ -211,6 +222,18 @@ Custom Home views use the reading order of Games, Favorites, Recent and Settings
 
 For spatial Home views (all named views except records, arcade and directory), supply `positions.txt` with nine lines of integer X and Y coordinates. A third integer optionally rotates the icon, caption, focus and touch area clockwise about the centre by −25 to 25 degrees. For example, [Tactile](../themes/worlds/tactile/positions.txt) uses `106 86 -7` on the Games note. Leave space around angled notes because the bounds check uses the unrotated rectangles. See [Red Express](../themes/worlds/express/positions.txt). Each pair centres a 140 × 100 touch target within the top 640 × 400 area of the lower screen. Targets must fit without overlap. The loader checks that the D-pad can reach every target, even when a profile hides some apps. Keep adjacent objects in a horizontal row within 74 pixels of one another vertically.
 
+### Sky Breeze game animations
+
+A world with `home=breeze` can include an optional `game-motion.txt` beside `world.ini`. Each line gives a quoted game filename including its extension, elapsed milliseconds, horizontal and vertical offsets in pixels, clockwise roll and yaw in degrees, and size as a percentage. For example, this pin lifts and tilts before settling.
+
+```text
+"Moon Lake.nds" 0 0 0 0 0 100
+"Moon Lake.nds" 500 20 -12 10 45 80
+"Moon Lake.nds" 1000 0 0 0 0 100
+```
+
+Start at zero and use increasing times up to 60,000 ms. Repeat the first pose at the end for a seamless loop. Keep offsets within −90 to 90 horizontally and −24 to 12 vertically, roll within ±180°, yaw within ±75° and scale between 50 and 110. The launcher reads up to 4,096 lines from files up to 256 KiB, with 2 to 128 poses per game. It eases between poses after a 280 ms hold. Missing or invalid tracks use automatic motion. Turning animations off keeps the game icon still.
+
 ### Home rows
 
 Each line gives the top Y coordinate, height, maximum width per tile and ordered actions. The same rectangles drive hit testing and D-pad movement. Crystal uses this layout.
@@ -250,3 +273,28 @@ select spark ffffff 0 340 320 201 412 142 28 4 255 0
 Idle loops use delay as a phase offset. Select tracks must finish within 350 ms. Launch tracks play during the launch transition. Shapes are glow, spark, block and bubble. Test with animations disabled as well.
 
 Run `python3 tools/build.py host` and `python3 -m unittest tests.test_worlds` to exercise the loader, profile, audio, navigation and preview paths. Check a physical handheld for frame pacing, hinge alignment and speaker levels before release.
+
+
+### NDS Lite controls
+
+Select the DS or GBA slot to open that library. When the most recently played game belongs to that system, the slot shows its artwork and starts it. Press **Y** or tap the empty strip above the slots to see your regular Home tiles, including pins and favourites. **B** or **Y** returns from the tile view. PictoChat opens the launcher chat, subject to profile permissions. Download Play opens RG DS Nearby. It cannot communicate with Nintendo Download Play clients.
+
+The sun cycles through four brightness levels on supported hardware. Select the small handheld for Settings. Press **Y** or tap the centre of the footer at the group or submenu level to open the full RG DS settings index, including Theme, Display, Controls, Sound and Connectivity. Press **B** to return.
+
+| Group | Centre | Above | Right | Left |
+| --- | --- | --- | --- | --- |
+| Options | DS game language | How DS games start | Upper or lower screen for GBA games | |
+| Clock | Alarm | Date format | Time format | |
+| User | Nickname | Favourite colour | Local message | Birthday |
+
+Use the arrows or touch a choice, then confirm with **A**. **B** cancels. On the keyboard **A** types and **Y** saves. Nicknames are shared with DS games and PictoChat. The message stays on this profile and is visible when you reopen its editor. The selected colour changes the clock hand, selection corners and menu bands. Profile restrictions still apply.
+
+Start-up Mode controls the DS game default for continuing, asking or starting over. GBA Screen changes the GBA system default. Individual game overrides still apply. The clock reads local system time. Date and Time change the menu formats and leave the system clock alone.
+
+Touch Screen opens an accuracy check. Tap the three red targets to see the largest distance from centre in 256 × 192 screen pixels. **A** retries and **B** exits. The check leaves device calibration unchanged.
+
+On entering Settings the Home cards clear, the two bands slide in and the wrench rises and the other three icons slide out in sequence. The clock and calendar rise one row to make room for the help panel. Press a direction or choose a panel to skip ahead. Turning off animations shows the whole row immediately.
+
+The alarm icon asks whether to use the current alarm time. Tap the message or use a direction to edit it. Clock → Alarm goes directly to editing. Adjust hours and minutes with the arrows, then select **Set**. Leave the countdown open and keep the device awake. The alarm runs only in this launcher session and uses menu sound volume. **A** stops it.
+
+The `home=lite` layout uses `finish=lcd` with the default rows view. Run `python3 tools/build_lite_assets.py` with Pillow installed to rebuild the artwork and original effects. Menu music stays silent in this World.

@@ -680,6 +680,13 @@ std::string App::top_signature(Uint32 now) {
             << hardware.volume_percent << '|' << wifi_asset() << '|' << cheats_note();
         return key.str();
     }
+    if (home_editing()) { // the lower screen wobbles; Home above is drawn when it changes
+        if (now - top_drawn_at >= 500 || now - selected_at < 460 || (home_page_at && now - home_page_at < 300) ||
+            view_motion.running || carousel.moving) {
+            return {};
+        }
+        return "editor|" + std::to_string(he.revision) + '|' + std::to_string(home_selected) + '|' + status_stamp();
+    }
     const bool quiet_settings = quiet_settings_top(settings.page);
     if ((settings.page != Page::Library && !quiet_settings) || chat_open || music_open || vt.open || o.game_menu ||
         probe || launching || embedded_menu || (o.boot_startup && !library_ready) || now - top_drawn_at >= 2000 ||
@@ -692,8 +699,8 @@ std::string App::top_signature(Uint32 now) {
         (now - selected_at < 370 || (world_stage() && (pointer_down || touch_animating(now))))) {
         return {};
     }
-    k << picker_focus << '|' << world_index << '|' << settings.section << '|' << home_bar_focus << '|' << world_frame
-      << '|' << world_stage() << '|';
+    k << (world_gallery() ? gallery_world(picker_focus) : picker_focus) << '|' << world_index << '|' << settings.section
+      << '|' << home_bar_focus << '|' << world_frame << '|' << world_stage() << '|';
     k << home_menu << '|' << home_selected << '|' << model.selected << '|' << model.games.size() << '|' << library_ready
       << collection_loading << summary_ready << summary.generation << picker_open << discovery_active() << '|'
       << status_stamp() << '|' << hardware.battery << hardware.charging
@@ -733,6 +740,16 @@ std::string App::top_signature(Uint32 now) {
           << preferences.menu_sounds << preferences.menu_haptics << preferences.game_rumble << '|'
           << (settings.page == Page::Timezone ? std::time(nullptr) / 60 : 0) << '|' << timezones.size();
     }
+    if (home_menu && home_selected >= home_pin_base && !surfaces.empty()) {
+        k << '|' << category_title(home_selected);
+        if (const auto game = home_game(home_selected)) {
+            auto* r = surfaces.front().renderer;
+            k << media.ready(r, game->path, true) << media.ready(r, folder_for_game(*game) / "icon.bmp");
+            for (const char* picture : game_icon_pictures) {
+                k << media.ready(r, folder_for_game(*game) / picture);
+            }
+        }
+    }
     if (home_menu && !surfaces.empty()) {
         const auto& last = summary.groups[0].last_game;
         if (last) {
@@ -745,12 +762,12 @@ std::string App::top_signature(Uint32 now) {
 std::string App::chat_top_signature() const {
     std::ostringstream key;
     const auto accent = theme.at("accent");
-    key << int(direct.phase) << '|' << int(chat.view) << '|' << chat.serial << '|' << chat.users.size() << '|' << chat.online << chat.helper_up
-        << chat.helper.running() << '|' << chat.scrolled << '|' << int(chat_scroll * 2) << chat.unread << '|'
-        << chat.status << '|' << chat.name << '|' << edit_buffer << '|' << chat.colour << chat.colour_auto
-        << int(accent.r) << ',' << int(accent.g) << ',' << int(accent.b) << preferences.dark << preferences.pixel
-        << preferences.rich_icons << '|' << chat.room << '|' << (volume_toast && s.GetTicks() < volume_toast) << '|'
-        << s.GetTicks() / 15000;
+    key << int(direct.phase) << '|' << int(chat.view) << '|' << chat.serial << '|' << chat.users.size() << '|'
+        << chat.online << chat.helper_up << chat.helper.running() << '|' << chat.scrolled << '|' << int(chat_scroll * 2)
+        << chat.unread << '|' << chat.status << '|' << chat.name << '|' << edit_buffer << '|' << chat.colour
+        << chat.colour_auto << int(accent.r) << ',' << int(accent.g) << ',' << int(accent.b) << preferences.dark
+        << preferences.pixel << preferences.rich_icons << '|' << chat.room << '|'
+        << (volume_toast && s.GetTicks() < volume_toast) << '|' << s.GetTicks() / 15000;
     return key.str();
 }
 

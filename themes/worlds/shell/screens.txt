@@ -15,7 +15,7 @@ Settings ticket settings top center 96 78 0 48 -10
 Placeholder ticket settings top center 96 78 -52 -8 14
 Confirm ticket settings top center 96 78 0 -54 0
 Timezone ticket clock top center 96 78 -52 -8 14
-System ticket settings top center 96 78 -52 -8 14
+System ticket system top center 96 78 -52 -8 14
 DeviceInfo ticket display top center 96 78 -52 -8 14
 Maintenance ticket update top center 96 78 -52 -8 14
 Startup ticket play top center 96 78 -52 -8 14
@@ -31,18 +31,18 @@ Appearance ticket palette top center 96 78 -52 -8 14
 
 # power
 Power ticket power top center 96 78 -52 -8 14
-BatteryHealth ticket power top center 96 78 -52 -8 14
+BatteryHealth ticket battery top center 96 78 -52 -8 14
 
 # sound
 Sound ticket sound top center 96 78 -68 8 18
 MenuSounds ticket music top center 96 78 -68 8 18
-Haptics ticket motion top center 96 78 -68 8 18
-Microphone ticket sound top center 96 78 -52 -8 14
+Haptics ticket vibrate top center 96 78 -68 8 18
+Microphone ticket microphone top center 96 78 -52 -8 14
 
 # control
-Controls ticket games top center 96 78 68 6 -22
-DSControls ticket games top center 96 78 -52 -8 14
-StickCalibration ticket games top center 96 78 -52 -8 14
+Controls ticket controls top center 96 78 68 6 -22
+DSControls ticket controls top center 96 78 -52 -8 14
+StickCalibration ticket controls top center 96 78 -52 -8 14
 
 # network
 Network ticket wifi top center 96 78 68 6 -22
@@ -70,12 +70,12 @@ GameSwitcher ticket games top center 96 78 86 0 -16
 Rewind ticket motion top center 96 78 86 0 -16
 Cheats ticket game top center 96 78 -52 -8 14
 GameInfo ticket game top center 96 78 -52 -8 14
-SaveGallery ticket files top center 96 78 68 6 -22
+SaveGallery ticket save top center 96 78 68 6 -22
 EmulatorOptions ticket settings top center 96 78 -52 -8 14
 Graphics ticket display top center 96 78 68 6 -22
 PlayGraphics ticket display top center 96 78 -52 -8 14
-ShaderPicker ticket display top center 96 78 -52 -8 14
-ApplyShader ticket display top center 96 78 0 -54 0
+ShaderPicker ticket shader top center 96 78 -52 -8 14
+ApplyShader ticket shader top center 96 78 0 -54 0
 KidMenu ticket games top center 96 78 68 6 -22
 
 # album
@@ -119,7 +119,7 @@ Home ticket globe top center 96 78 0 48 -10
 Videos ticket play top center 96 78 -52 -8 14
 
 # books
-Books ticket library top center 96 78 -52 -8 14
+Books ticket book top center 96 78 -52 -8 14
 
 # activity
 Activity ticket heart top center 96 78 68 6 -22

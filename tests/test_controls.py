@@ -155,6 +155,7 @@ class ControlProfileTests(unittest.TestCase):
         from game_menu import MenuInput
         profile = controls.preset()
         self.assertTrue(controls.fast_forward_chorded(profile, 'dc'))
+        self.assertTrue(controls.fast_forward_chorded(profile, 'saturn'))
         self.assertFalse(controls.fast_forward_chorded(profile, 'n64'))  # the N64's R2 is no game button
         self.assertFalse(controls.fast_forward_chorded(profile, 'gba'))
         inputs = MenuInput.__new__(MenuInput)

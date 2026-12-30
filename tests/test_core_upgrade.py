@@ -207,7 +207,7 @@ class CoreUITests(unittest.TestCase):
                 str(ROOT / 'build/host/rgds-launcher'), '--preview', '--data',
                 str(data), '--input-script',
                 str(data / 'input'), '--state',
-                str(data / 'state'), '--seconds', '1', '--cache-report',
+                str(data / 'state'), '--until-idle', '--seconds', '1', '--cache-report',
                 str(data / 'report.json'), *extra
             ],
             cwd=ROOT,
